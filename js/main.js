@@ -57,9 +57,10 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
   // cam = camera position, look = target, sx/sy = how far the scene is pushed right/down (fraction of screen),
   // m = mascot [x, z, rotY, scale], need = half-width (world units) that must stay visible
   const POSES = {
-    hero:     { cam: [0, 5.2, 10.6], look: [0, .2, .2], sx: .20, sy: 0,   m: [2.2, 1.8, -.25, .66], need: 4.6, say: "Hi! I'm Jeet's buddy!" },
-    about:    { cam: [0, 9.4, 7.0],  look: [0, 0, .3],  sx: .20, sy: -.03,   m: [3.7, 2.5, -.3, .5],  need: 4.8, say: 'Meet Jeet, the builder!' },
-    proj:     { cam: [0, 10.6, 4.4], look: [0, 0, .2],  sx: .17, sy: -.07,   m: [3.8, 2.7, -.35, .5], need: 4.6, say: 'Keep scrolling to flip!' },
+    // lk = which left-hand text panel the 3D must stay clear of, ext = book's world x-extent in that pose
+    hero:     { cam: [0, 5.2, 10.6], look: [0, .2, .2], sx: .20, sy: 0,   m: [2.2, 1.8, -.25, .66], need: 4.6, lk: 'hero', ext: [-1.55, 1.55], say: "Hi! I'm Jeet's buddy!" },
+    about:    { cam: [0, 9.4, 7.0],  look: [0, 0, .3],  sx: .20, sy: -.03,   m: [3.7, 2.5, -.3, .5],  need: 4.8, lk: 'about', ext: [-3.05, 3.05], say: 'Meet Jeet, the builder!' },
+    proj:     { cam: [0, 10.6, 4.4], look: [0, 0, .2],  sx: .17, sy: -.07,   m: [3.8, 2.7, -.35, .5], need: 4.6, lk: 'proj', ext: [-3.05, 3.05], say: 'Keep scrolling to flip!' },
     services: { cam: [-1.5, 9.5, 9],  look: [0, 0, -.5], sx: 0,  sy: 0,   m: [3.9, 2.0, -.5, .55], need: 6.2, say: 'Pick something fun!' },
     process:  { cam: [1.5, 9.5, 9],   look: [0, 0, -.5], sx: 0,  sy: 0,   m: [6.7, 2.0, -.5, .55], need: 6.2, say: 'Just 4 easy steps!' },
     pricing:  { cam: [-1, 8.5, 9.4],  look: [0, 0, -.2], sx: 0,  sy: 0,   m: [4.4, 2.0, -.5, .55], need: 6.2, say: "Let's find your fit!" },
@@ -69,11 +70,14 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
   const poseState = { cam: new THREE.Vector3(), look: new THREE.Vector3(), sx: 0, sy: 0, m: [0, 0, 0, 1], first: true };
 
   const S = {}; // section offsets
+  const L = { hero: .5, about: .5, proj: .5 }; // right edge of each left-hand panel, as a fraction of screen width
   function measure() {
     ['hero', 'about', 'projects', 'services', 'process', 'pricing', 'contact'].forEach((id) => {
       const el = document.getElementById(id), r = el.getBoundingClientRect();
       S[id] = { top: r.top + scrollY, h: r.height };
     });
+    const edge = (sel) => { const el = document.querySelector(sel); return el ? clamp(el.getBoundingClientRect().right / innerWidth, 0, 1) : .5; };
+    L.hero = edge('.hero-copy'); L.about = edge('.about-card'); L.proj = edge('.proj-panel');
   }
   const R = () => Math.max(1, S.projects.h - innerHeight);
   const projY = (i) => S.projects.top + R() * (i + 1) / (N - 1);   // scroll position where project i is showing
@@ -92,13 +96,31 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
     const aspect = innerWidth / innerHeight, mobile = aspect < .95;
     const cam = new THREE.Vector3(...p.cam), look = new THREE.Vector3(...p.look);
     const dist = cam.distanceTo(look), halfW = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist * aspect;
-    const k = Math.max(1, (mobile ? p.need * .72 : p.need) / halfW);
-    cam.sub(look).multiplyScalar(k).add(look);
+    let k = Math.max(1, (mobile ? p.need * .72 : p.need) / halfW);
     const mk = clamp(aspect / 1.4, .42, 1);
-    return {
-      cam, look, sx: mobile ? 0 : p.sx, sy: mobile ? (p === POSES.hero ? .2 : p === POSES.proj ? -.2 : p === POSES.about ? -.12 : 0) : p.sy,
-      m: [p.m[0] * mk, p.m[1], p.m[2], p.m[3] * (mobile ? .8 : 1)],
-    };
+    const m = [p.m[0] * mk, p.m[1], p.m[2], p.m[3] * (mobile ? .8 : 1)];
+    let sx = mobile ? 0 : p.sx;
+    if (!mobile && p.lk) {
+      // Tablets, small laptops, narrow windows: if the text panel would cover the book, refit the scene into the free space.
+      const PS = 1.12, g = .03, Lp = L[p.lk];
+      const x0 = p.ext[0], x1 = Math.max(p.ext[1], m[0] + 1.5 * m[3]);   // book + mascot (incl. its ears and perspective)
+      let hw = halfW * k;
+      const leftEdge = .5 + sx + (x0 - look.x) * PS / (2 * hw);
+      if (leftEdge < Lp - .01) {
+        const F = Math.max(.2, 1 - Lp - 2 * g);
+        const full = (x1 - x0) * PS / (2 * F);
+        if (full <= hw * 1.3) {            // whole scene fits with a small zoom-out: centre it in the free space
+          hw = Math.max(hw, full);
+          sx = Lp + g + F / 2 - .5 - ((x0 + x1) / 2 - look.x) * PS / (2 * hw);
+        } else {                           // open book: spine at the panel edge, right page + mascot in view
+          hw = Math.max(hw, (x1 - look.x) * PS / (2 * F));
+          sx = Lp + g - .5;
+        }
+        k = hw / halfW;
+      }
+    }
+    cam.sub(look).multiplyScalar(k).add(look);
+    return { cam, look, sx, sy: mobile ? (p === POSES.hero ? .2 : p === POSES.proj ? -.2 : p === POSES.about ? -.12 : 0) : p.sy, m };
   }
   function sample(y) {
     const K = keys(); let a = K[0], b = K[K.length - 1];

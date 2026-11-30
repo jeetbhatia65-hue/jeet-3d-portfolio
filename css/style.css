@@ -224,3 +224,17 @@ section{position:relative}
 }
 @media (max-width:560px){.grid4,.steps{grid-template-columns:1fr}.stats{gap:8px}.foot{border-radius:30px;justify-content:center;text-align:center}body{font-size:17px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}html{scroll-behavior:auto}}
+
+/* tablets, small laptops and narrow windows in landscape: keep the text clear of the 3D book */
+@media (min-aspect-ratio:1/1) and (max-width:1250px){
+  .hero h1{font-size:clamp(40px,6.4vw,84px)}
+  .hero-copy{max-width:min(540px,47vw)}
+  .lead{font-size:clamp(16px,1.7vw,20px)}
+  .about-card{width:min(520px,46vw)}
+  .proj-panel{width:min(430px,44vw)}
+}
+@media (min-aspect-ratio:1/1) and (max-width:860px){
+  .about{align-items:center}
+  .proj-sticky{align-items:center;padding:84px 16px 20px}
+  .proj-panel{width:min(430px,46vw);padding:16px 18px}
+}
