@@ -8,9 +8,15 @@ export const CONFIG = {
   name: 'Jeet',
   company: 'Micro Support Solutions Ltd',
   email: 'info@microsupportsolutions.co.uk',
-  whatsapp: '',            // digits only with country code, e.g. '919876543210'. Leave '' to hide the button.
+  whatsapp: '918447084908',            // digits only, with country code. Leave '' to hide every WhatsApp button.
+  whatsappDisplay: '+91 84470 84908',  // how the number is shown on the site
+  whatsappMessage: "Hi Jeet! I saw your 3D portfolio and I'd like a website. Can we talk?",
   mainSite: 'https://microsupportsolutions.co.uk',
 };
+
+// WhatsApp click-to-chat link (wa.me): opens a chat with your number and a ready-made message
+export const waLink = (text = CONFIG.whatsappMessage) =>
+  `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;
 
 // art: 'cube' | 'shoe' | 'bowl' | 'heart' | 'browser'  (the little picture drawn on the page)
 // palette: [dark, light, accent]

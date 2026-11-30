@@ -1,5 +1,5 @@
 // Page UI: cursor, magnetic buttons, tilt cards, reveals, counters, nav, form, project panel.
-import { CONFIG, PROJECTS } from './data.js';
+import { CONFIG, PROJECTS, waLink } from './data.js?v=3';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -10,7 +10,12 @@ export function initUI() {
   $('#yr').textContent = new Date().getFullYear();
   $('#co').textContent = CONFIG.company;
   const mail = $('#c-mail'); mail.href = 'mailto:' + CONFIG.email; $('#c-mail-text').textContent = CONFIG.email;
-  if (CONFIG.whatsapp) { const w = $('#c-wa'); w.hidden = false; w.href = 'https://wa.me/' + CONFIG.whatsapp; }
+  // WhatsApp click-to-chat everywhere (.wa-link), number shown in .wa-num
+  const hasWA = !!CONFIG.whatsapp;
+  $$('.wa-link').forEach((a) => { if (hasWA) a.href = waLink(); else a.hidden = true; });
+  $$('.wa-only').forEach((el) => { el.hidden = !hasWA; });
+  $$('.wa-num').forEach((n) => { n.textContent = CONFIG.whatsappDisplay || '+' + CONFIG.whatsapp; });
+  const openLink = (url) => { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove(); };
   $('#c-copy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(CONFIG.email); $('#c-copy span').textContent = 'Copied!'; }
     catch { $('#c-copy span').textContent = CONFIG.email; }
@@ -18,11 +23,18 @@ export function initUI() {
   });
   $('#c-form').addEventListener('submit', (e) => {
     e.preventDefault(); const f = e.target, note = $('#form-note');
+    const via = (e.submitter && e.submitter.dataset.via) || (hasWA ? 'wa' : 'mail');
     const name = f.name.value.trim(), email = f.email.value.trim(), msg = f.msg.value.trim();
-    if (!name || !/^\S+@\S+\.\S+$/.test(email) || !msg) { note.textContent = 'Please fill in all three fields.'; return; }
-    const body = `${msg}\n\n— ${name} (${email})`;
-    location.href = `mailto:${CONFIG.email}?subject=${encodeURIComponent('3D website enquiry from ' + name)}&body=${encodeURIComponent(body)}`;
-    note.textContent = `Your email app should open now. If it doesn't, write to ${CONFIG.email}.`;
+    if (!name || !msg) { note.textContent = 'Please add your name and your idea.'; return; }
+    if (email && !/^\S+@\S+\.\S+$/.test(email)) { note.textContent = 'That email looks incomplete.'; return; }
+    const who = email ? `${name} (${email})` : name;
+    if (via === 'wa' && hasWA) {
+      openLink(waLink(`Hi Jeet! I'm ${who}.\n\n${msg}\n\n(Sent from your 3D portfolio)`));
+      note.textContent = `Opening WhatsApp… If nothing opens, message ${CONFIG.whatsappDisplay}.`;
+    } else {
+      location.href = `mailto:${CONFIG.email}?subject=${encodeURIComponent('3D website enquiry from ' + name)}&body=${encodeURIComponent(`${msg}\n\n— ${who}`)}`;
+      note.textContent = `Your email app should open now. If it doesn't, write to ${CONFIG.email}.`;
+    }
   });
 
   // split hero words (hover jump)
@@ -49,11 +61,25 @@ export function initUI() {
   burger.addEventListener('click', () => { const o = links.classList.toggle('open'); burger.setAttribute('aria-expanded', o); });
   links.addEventListener('click', () => { links.classList.remove('open'); burger.setAttribute('aria-expanded', false); });
   let lastY = scrollY;
-  addEventListener('scroll', () => {
+  const cueRow = $('#cue-row'), waFloat = $('#wa-float'), projPanel = $('#proj-panel');
+  function onScroll() {
     const y = scrollY; $('#nav').classList.toggle('hide', y > lastY + 4 && y > 300 && !links.classList.contains('open')); if (Math.abs(y - lastY) > 4) lastY = y;
     const max = document.documentElement.scrollHeight - innerHeight;
     $('.progress span').style.width = (max > 0 ? (y / max) * 100 : 0) + '%';
-  }, { passive: true });
+    if (cueRow) cueRow.classList.toggle('gone', y > innerHeight * .12);
+    if (waFloat && projPanel) {   // on phones, ride above the project panel instead of covering its arrows
+      const r = projPanel.getBoundingClientRect(), stacked = innerWidth <= 860 && innerWidth < innerHeight;
+      const lift = stacked && r.top < innerHeight && r.bottom > innerHeight - 110 ? Math.max(0, innerHeight - r.top - 6) : 0;
+      waFloat.style.setProperty('--lift', lift + 'px');
+    }
+  }
+  addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll); onScroll();
+  if (projPanel) new ResizeObserver(onScroll).observe(projPanel);   // panel height changes per project
+  if (waFloat) {
+    const cio = new IntersectionObserver((es) => es.forEach((e) => waFloat.classList.toggle('away', e.isIntersecting)), { threshold: .2 });
+    cio.observe($('#contact'));
+    if (fine) { setTimeout(() => waFloat.classList.add('peek'), 2600); setTimeout(() => waFloat.classList.remove('peek'), 7600); }
+  }
   const secs = $$('main section[id]'); const navA = $$('.links a');
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) navA.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id)); }), { rootMargin: '-45% 0px -50% 0px' });
   secs.forEach(s => io.observe(s));
@@ -120,8 +146,10 @@ export function initUI() {
         $('#pp-tags').innerHTML = ''; visit.href = '#projects'; visit.removeAttribute('target'); vt.textContent = 'Scroll to start';
       } else if (i >= P) {
         $('#pp-kind').textContent = 'What\'s next?'; $('#pp-num').textContent = '♥'; $('#pp-title').textContent = 'Your project next?';
-        $('#pp-blurb').textContent = 'A 3D website, a store, a launch page — tell me the idea and I\'ll make it feel alive.';
-        $('#pp-tags').innerHTML = ''; visit.href = '#contact'; visit.removeAttribute('target'); vt.textContent = 'Start a project';
+        $('#pp-blurb').textContent = hasWA ? 'A 3D website, a store, a launch page. Message me on WhatsApp and I\'ll make it feel alive.' : 'A 3D website, a store, a launch page — tell me the idea and I\'ll make it feel alive.';
+        $('#pp-tags').innerHTML = '';
+        if (hasWA) { visit.href = waLink(); visit.target = '_blank'; vt.textContent = 'WhatsApp me'; }
+        else { visit.href = '#contact'; visit.removeAttribute('target'); vt.textContent = 'Start a project'; }
       } else {
         const p = PROJECTS[i];
         $('#pp-kind').textContent = p.kind; $('#pp-num').textContent = String(i + 1).padStart(2, '0'); $('#pp-title').textContent = p.title; $('#pp-blurb').textContent = p.blurb;

@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three.module.js';
-import { PROJECTS } from './data.js';
-import { buildTextures } from './textures.js';
+import { PROJECTS, CONFIG, waLink } from './data.js?v=3';
+import { buildTextures } from './textures.js?v=3';
 import { Book } from './book.js';
 import { createMascot } from './mascot.js';
 import { createProps } from './props.js';
-import { initUI } from './ui.js';
+import { initUI } from './ui.js?v=3';
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -64,8 +64,9 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
     services: { cam: [-1.5, 9.5, 9],  look: [0, 0, -.5], sx: 0,  sy: 0,   m: [3.9, 2.0, -.5, .55], need: 6.2, say: 'Pick something fun!' },
     process:  { cam: [1.5, 9.5, 9],   look: [0, 0, -.5], sx: 0,  sy: 0,   m: [6.7, 2.0, -.5, .55], need: 6.2, say: 'Just 4 easy steps!' },
     pricing:  { cam: [-1, 8.5, 9.4],  look: [0, 0, -.2], sx: 0,  sy: 0,   m: [4.4, 2.0, -.5, .55], need: 6.2, say: "Let's find your fit!" },
-    contact:  { cam: [0, 7.2, 9.4],   look: [0, 0, .4],  sx: 0,  sy: 0,   m: [4.9, 2.2, -.5, .55],  need: 5.6, say: 'Say hello! I am excited!' },
+    contact:  { cam: [0, 7.2, 9.4],   look: [0, 0, .4],  sx: 0,  sy: 0,   m: [4.9, 2.2, -.5, .55],  need: 5.6, say: CONFIG.whatsapp ? 'Message Jeet on WhatsApp!' : 'Say hello! I am excited!' },
   };
+  const HERO_SAY = [POSES.hero.say, "Scroll down, I'll open the book!"];
   const PROJ_SAY = ['Click the page to visit!', 'Fancy a look? Click it!', 'Ooh, this one is fun!', "It's live! Give it a click!"];
   const poseState = { cam: new THREE.Vector3(), look: new THREE.Vector3(), sx: 0, sy: 0, m: [0, 0, 0, 1], first: true };
 
@@ -179,7 +180,7 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
     if (h.type === 'prop') { h.obj.userData.hover.kick = 1; return; }
     if (h.type === 'page') {
       const cur = book.cur;
-      if (cur >= N) { go('contact'); return; }
+      if (cur >= N) { if (CONFIG.whatsapp) openLink(waLink()); else go('contact'); return; }
       if (cur === 0) { go('about'); return; }
       const s = cur - 1;
       if (s === 0) { scrollTo({ top: projY(0), behavior: 'smooth' }); return; }
@@ -199,6 +200,17 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
     bubbleHide = 5.5;
   }
 
+  // the bubble never covers buttons, panels or the WhatsApp button (matters on phones)
+  const avoid = ['.cta-row', '.scroll-cue', '#wa-float', '#proj-panel', '.about-card'].map((q) => document.querySelector(q)).filter(Boolean);
+  function hitsUI(l, t, r, b) {
+    for (const el of avoid) {
+      if (el.closest('.gone') || el.classList.contains('away')) continue;
+      const q = el.getBoundingClientRect();
+      if (q.width && r > q.left - 8 && l < q.right + 8 && b > q.top - 8 && t < q.bottom + 8) return true;
+    }
+    return false;
+  }
+
   /* ---------- resize ---------- */
   function resize() {
     renderer.setSize(innerWidth, innerHeight, false);
@@ -209,10 +221,10 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
   new ResizeObserver(measure).observe(document.body);
 
   /* ---------- loop ---------- */
-  const prog = new Array(N).fill(0); let last = performance.now(), t = 0, frames = 0, activeName = '', lastProj = -2;
+  const prog = new Array(N).fill(0); let last = performance.now(), t = 0, frames = 0, activeName = '', lastProj = -2, heroT = 2.2, heroMsg = 0;
   function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
+    const rdt = Math.min(1, (now - last) / 1000), dt = Math.min(.05, rdt); last = now; t += dt;
     const y = scrollY, s = sample(y), k = poseState.first ? 1 : 1 - Math.exp(-dt * 4.2);
     poseState.first = false;
     poseState.cam.lerp(s.cam, k); poseState.look.lerp(s.look, k);
@@ -242,12 +254,16 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
       ui.setPanel(pi);
       if (pi !== lastProj) { lastProj = pi; say(pi < 0 ? POSES.proj.say : pi >= P ? 'Your project next?!' : PROJ_SAY[pi % PROJ_SAY.length]); }
     } else if (s.name !== activeName) { activeName = s.name; lastProj = -2; say(POSES[s.name].say); }
+    // in the hero, the mascot alternates its hello with a nudge to scroll
+    if (!inProj && s.name === 'hero' && y < innerHeight * .5) { heroT += rdt; if (heroT > 5.2) { heroT = 0; heroMsg ^= 1; say(HERO_SAY[heroMsg]); } }
+    else { heroT = 0; heroMsg = 0; }
 
     bubbleHide -= dt;
     mascot.headWorld(v3).project(camera);
     const sx = (v3.x * .5 + .5) * innerWidth, sy = (-v3.y * .5 + .5) * innerHeight;
     const mobile = innerWidth / innerHeight < .95, bubbleOk = !mobile || activeName === 'hero' || inProj;
-    const vis = bubbleOk && v3.z < 1 && sx > 70 && sx < innerWidth - 70 && sy > 90 && bubbleHide > 0;
+    const bw = bubble.offsetWidth, bh = bubble.offsetHeight;
+    const vis = bubbleOk && v3.z < 1 && sx > 70 && sx < innerWidth - 70 && sy > 90 && bubbleHide > 0 && !hitsUI(sx - bw / 2, sy - 8 - bh, sx + bw / 2, sy - 8);
     bubble.style.transform = `translate(${sx}px,${sy - 8}px) translate(-50%,-100%)`;
     bubble.classList.toggle('show', vis);
 

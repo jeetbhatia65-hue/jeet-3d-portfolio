@@ -1,6 +1,6 @@
 // Draws every page of the 3D book onto canvases (no image files needed).
 import * as THREE from './vendor/three.module.js';
-import { PROJECTS, CONFIG } from './data.js';
+import { PROJECTS, CONFIG } from './data.js?v=3';
 
 const PW = 768, PH = 1024;
 const FH = '"Poppins","Trebuchet MS","Segoe UI",Arial,sans-serif';
@@ -261,6 +261,13 @@ function ctaL() {
   pageNo(ctx, 3 + PROJECTS.length * 2 - 1, 'L');
   return tex(c);
 }
+// simple chat-bubble icon (24-unit grid), drawn white with dots in the background colour
+function chatIcon(ctx, cx, cy, s, bg) {
+  ctx.save(); ctx.translate(cx - 12 * s, cy - 12 * s); ctx.scale(s, s);
+  ctx.fillStyle = '#fff'; ctx.fill(new Path2D('M6 4h12a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5h-.5l1.2 3.6c.2.6-.5 1.1-1 .7L12.9 17H6a3.5 3.5 0 0 1-3.5-3.5v-6A3.5 3.5 0 0 1 6 4z'));
+  ctx.fillStyle = bg; [8.2, 12, 15.8].forEach((x) => { ctx.beginPath(); ctx.arc(x, 10.5, 1.3, 0, 7); ctx.fill(); });
+  ctx.restore();
+}
 function ctaR() {
   const [c, ctx] = mk(); paper(ctx, 'R');
   const g = ctx.createLinearGradient(0, 0, PW, PH); g.addColorStop(0, '#7cc4ff'); g.addColorStop(1, '#cdeaff');
@@ -269,9 +276,18 @@ function ctaR() {
   text(ctx, "Let's build", PW / 2, 330, `800 84px ${FH}`, '#fff', 'center');
   text(ctx, 'something', PW / 2, 420, `800 84px ${FH}`, '#fff', 'center');
   text(ctx, 'that feels alive.', PW / 2, 510, `800 60px ${FH}`, NAVY, 'center');
-  rr(ctx, PW / 2 - 190, 600, 380, 84, 42); ctx.fillStyle = '#ffd23f'; ctx.fill();
-  text(ctx, 'Get in touch', PW / 2, 655, `800 38px ${FB}`, NAVY, 'center');
-  ctx.font = `700 26px ${FB}`; text(ctx, CONFIG.email, PW / 2, 740, `700 26px ${FB}`, 'rgba(30,58,95,.85)', 'center');
+  if (CONFIG.whatsapp) {
+    const WA = '#1fb45a';
+    rr(ctx, PW / 2 - 235, 580, 470, 100, 50); ctx.fillStyle = WA; ctx.fill();
+    chatIcon(ctx, PW / 2 - 165, 630, 2.5, WA);
+    text(ctx, 'Chat on WhatsApp', PW / 2 + 32, 644, `800 36px ${FB}`, '#fff', 'center');
+    text(ctx, CONFIG.whatsappDisplay, PW / 2, 752, `800 44px ${FH}`, NAVY, 'center');
+    text(ctx, CONFIG.email, PW / 2, 800, `700 24px ${FB}`, 'rgba(30,58,95,.75)', 'center');
+  } else {
+    rr(ctx, PW / 2 - 190, 600, 380, 84, 42); ctx.fillStyle = '#ffd23f'; ctx.fill();
+    text(ctx, 'Get in touch', PW / 2, 655, `800 38px ${FB}`, NAVY, 'center');
+    text(ctx, CONFIG.email, PW / 2, 740, `700 26px ${FB}`, 'rgba(30,58,95,.85)', 'center');
+  }
   pageNo(ctx, 3 + PROJECTS.length * 2, 'R');
   return tex(c);
 }
