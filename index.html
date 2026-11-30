@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeet — 3D Website Developer | Interactive 3D Portfolio</title>
+<meta name="description" content="Jeet builds playful, fast 3D websites with Three.js and GSAP. Flip through the 3D portfolio book and see live projects for businesses, stores and brands.">
+<meta name="theme-color" content="#7cc4ff">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Jeet — Websites you can feel">
+<meta property="og:description" content="An interactive 3D portfolio: flip the book, meet the mascot, visit live 3D websites.">
+<meta property="og:url" content="https://jeetbhatia65-hue.github.io/jeet-3d-portfolio/">
+<meta property="og:image" content="https://jeetbhatia65-hue.github.io/jeet-3d-portfolio/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"ProfessionalService","name":"Jeet — 3D Website Developer","description":"3D scrolling websites, product showcases and business sites built with Three.js and GSAP.","provider":{"@type":"Organization","name":"Micro Support Solutions Ltd","url":"https://microsupportsolutions.co.uk"},"areaServed":"Worldwide","serviceType":["3D website development","Web design","Three.js development"]}
+</script>
+</head>
+<body>
+
+<!-- loader -->
+<div id="loader" aria-hidden="true">
+  <div class="ld-bot"><i class="ld-eye"></i><i class="ld-eye"></i><b class="ld-smile"></b></div>
+  <p>Setting up Jeet's desk…</p>
+  <div class="ld-bar"><span></span></div>
+</div>
+
+<canvas id="gl" aria-label="Interactive 3D desk with a portfolio book and a friendly robot mascot" role="img"></canvas>
+<div class="cursor-ring" aria-hidden="true"></div><div class="cursor-dot" aria-hidden="true"></div>
+<div class="progress" aria-hidden="true"><span></span></div>
+<div id="bubble" class="speech" aria-live="polite"><span>Hi! I'm Jeet's buddy!</span></div>
+
+<header class="nav" id="nav">
+  <a href="#hero" class="logo" aria-label="Jeet 3D portfolio — home">
+    <svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fd0ff"/><stop offset="1" stop-color="#3d95f0"/></linearGradient></defs><rect x="4" y="4" width="56" height="56" rx="18" fill="url(#lg)"/><path d="M32 13l15 8.5v17L32 47 17 38.5v-17z" fill="#fff"/><path d="M32 13l15 8.5L32 30 17 21.5z" fill="#bfe3ff"/><text x="32" y="43" text-anchor="middle" font-family="Poppins,sans-serif" font-weight="800" font-size="20" fill="#3d95f0">J</text></svg>
+    <span>Jeet<em>.3D</em></span>
+  </a>
+  <nav class="links" id="links" aria-label="Main">
+    <a href="#about">About</a><a href="#projects">Projects</a><a href="#services">Services</a><a href="#process">Process</a><a href="#pricing">Pricing</a><a href="#contact">Contact</a>
+  </nav>
+  <a href="#contact" class="btn btn-sun magnetic nav-cta"><span>Hire me</span></a>
+  <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false"><i></i><i></i><i></i></button>
+</header>
+
+<main>
+  <!-- HERO -->
+  <section id="hero" class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow pop"><i></i> 3D website developer</p>
+      <h1 class="split">Websites you can <span class="hl">feel</span></h1>
+      <p class="lead">Hi, I'm Jeet. I build playful, lightning-fast 3D websites that make people smile, explore, and get in touch.</p>
+      <div class="cta-row">
+        <a href="#projects" class="btn btn-sky magnetic"><span>Open my portfolio</span><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a href="#contact" class="btn btn-ghost magnetic"><span>Let's talk</span></a>
+      </div>
+      <ul class="hero-tags"><li>Three.js</li><li>GSAP</li><li>WebGL</li><li>SEO-ready</li></ul>
+    </div>
+    <a href="#about" class="scroll-hint" aria-label="Scroll down"><span class="mouse"><i></i></span><b>Scroll</b></a>
+  </section>
+
+  <!-- ABOUT -->
+  <section id="about" class="sec about">
+    <div class="glass about-card tilt reveal">
+      <p class="tag">About me</p>
+      <h2>Hello, I'm Jeet 👋</h2>
+      <p>I turn ideas into 3D websites that feel like little worlds. Every project is hand-coded with Three.js and GSAP, tuned for speed, and ready for Google.</p>
+      <div class="stats">
+        <div class="stat"><b data-count="4">0</b><span>live 3D sites</span></div>
+        <div class="stat"><b data-count="3">0</b><span>hosting platforms</span></div>
+        <div class="stat"><b data-count="100" data-suffix="%">0</b><span>custom code</span></div>
+      </div>
+      <div class="chips"><span>Three.js</span><span>GSAP</span><span>Vercel</span><span>Cloudflare</span><span>GitHub</span><span>SEO</span></div>
+    </div>
+  </section>
+
+  <!-- PROJECTS (tall: scrolling here flips the book) -->
+  <section id="projects" class="projects" aria-label="Projects">
+    <div class="proj-sticky">
+      <aside class="glass proj-panel" id="proj-panel">
+        <p class="tag" id="pp-kind">My 3D projects</p>
+        <div class="pp-num" id="pp-num">★</div>
+        <h2 id="pp-title">Flip through the book</h2>
+        <p id="pp-blurb">Keep scrolling and the pages turn. Hover a page to peek, click it to visit the live website.</p>
+        <div class="pp-tags" id="pp-tags"></div>
+        <a class="btn btn-sky magnetic" id="pp-visit" href="#projects" target="_blank" rel="noopener"><span id="pp-visit-t">Scroll to start</span><svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
+        <div class="pp-nav"><button class="dot-btn" id="pp-prev" aria-label="Previous project">‹</button><div class="dots" id="pp-dots"></div><button class="dot-btn" id="pp-next" aria-label="Next project">›</button></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- SERVICES -->
+  <section id="services" class="sec">
+    <div class="sec-head reveal"><p class="tag">What I build</p><h2>Services that <span class="hl">wow</span></h2></div>
+    <div class="grid4">
+      <article class="glass card tilt reveal"><div class="ico"><svg viewBox="0 0 48 48"><path d="M24 5l16 9v20L24 43 8 34V14z"/><path d="M8 14l16 9 16-9M24 23v20"/></svg></div><h3>3D scroll websites</h3><p>Whole pages that move, turn and react as people scroll, built to impress and convert.</p></article>
+      <article class="glass card tilt reveal"><div class="ico"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="16"/><path d="M8 24h32M24 8c-8 9-8 23 0 32M24 8c8 9 8 23 0 32"/></svg></div><h3>Product showcases</h3><p>Spin, zoom and try on, with 3D product views and in-browser AR try-on for stores.</p></article>
+      <article class="glass card tilt reveal"><div class="ico"><svg viewBox="0 0 48 48"><rect x="6" y="9" width="36" height="26" rx="5"/><path d="M16 42h16M24 35v7"/></svg></div><h3>Business &amp; brand sites</h3><p>Clean, fast, mobile-first websites with solid SEO that make your company look premium.</p></article>
+      <article class="glass card tilt reveal"><div class="ico"><svg viewBox="0 0 48 48"><path d="M24 6l5 11 12 1.5-9 8 2.5 12L24 32l-10.500 6.500L16 26.500l-9-8L19 17z"/></svg></div><h3>Google-ready launch</h3><p>Policy pages, speed, structure and clean code, so your site is ready for Search and Ads.</p></article>
+    </div>
+  </section>
+
+  <!-- PROCESS -->
+  <section id="process" class="sec">
+    <div class="sec-head reveal"><p class="tag">How it works</p><h2>Four <span class="hl">easy</span> steps</h2></div>
+    <ol class="steps">
+      <li class="glass step tilt reveal"><b>1</b><h3>Idea chat</h3><p>You tell me the goal, the audience and the vibe.</p></li>
+      <li class="glass step tilt reveal"><b>2</b><h3>Design preview</h3><p>I show you a live 3D preview before the full build.</p></li>
+      <li class="glass step tilt reveal"><b>3</b><h3>Build &amp; polish</h3><p>Hand-coded, animated, tested on phones and desktops.</p></li>
+      <li class="glass step tilt reveal"><b>4</b><h3>Launch &amp; care</h3><p>Deployed, speed-checked and supported after launch.</p></li>
+    </ol>
+  </section>
+
+  <!-- PRICING -->
+  <section id="pricing" class="sec">
+    <div class="sec-head reveal"><p class="tag">Packages</p><h2>Pick your <span class="hl">fit</span></h2></div>
+    <div class="grid3">
+      <article class="glass plan tilt reveal"><h3>Starter</h3><p class="sub">One-page 3D landing</p><ul><li>1 animated 3D scene</li><li>Mobile friendly</li><li>Contact form</li><li>Basic SEO</li></ul><a href="#contact" class="btn btn-ghost magnetic"><span>Get a quote</span></a></article>
+      <article class="glass plan best tilt reveal"><span class="ribbon">Most loved</span><h3>Pro</h3><p class="sub">Multi-section 3D website</p><ul><li>Scroll-driven 3D story</li><li>Hover &amp; click animations</li><li>Full SEO &amp; speed tuning</li><li>Deployment included</li></ul><a href="#contact" class="btn btn-sun magnetic"><span>Get a quote</span></a></article>
+      <article class="glass plan tilt reveal"><h3>Custom</h3><p class="sub">Stores &amp; full experiences</p><ul><li>3D products &amp; AR try-on</li><li>Custom mascot &amp; art</li><li>Multi-language</li><li>Ongoing support</li></ul><a href="#contact" class="btn btn-ghost magnetic"><span>Get a quote</span></a></article>
+    </div>
+  </section>
+
+  <!-- CONTACT -->
+  <section id="contact" class="sec contact">
+    <div class="glass contact-card reveal">
+      <div class="c-left">
+        <p class="tag">Say hello</p>
+        <h2>Let's build something that <span class="hl">feels alive</span></h2>
+        <p>Tell me about your idea. I usually reply with a first plan and a rough 3D direction.</p>
+        <div class="c-links">
+          <a class="btn btn-sun magnetic" id="c-mail" href="#"><span>Email me</span></a>
+          <a class="btn btn-sky magnetic" id="c-wa" href="#" target="_blank" rel="noopener" hidden><span>WhatsApp</span></a>
+          <button class="btn btn-ghost magnetic" id="c-copy" type="button"><span>Copy email</span></button>
+        </div>
+        <p class="c-mail-text">Email: <b id="c-mail-text"></b></p>
+      </div>
+      <form class="c-form" id="c-form" novalidate>
+        <label><span>Your name</span><input name="name" autocomplete="name" required placeholder="Alex"></label>
+        <label><span>Your email</span><input name="email" type="email" autocomplete="email" required placeholder="alex@email.com"></label>
+        <label><span>Your idea</span><textarea name="msg" rows="4" required placeholder="I'd love a 3D website for…"></textarea></label>
+        <button class="btn btn-sky magnetic" type="submit"><span>Send message</span><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-7z"/></svg></button>
+        <p class="form-note" id="form-note" role="status"></p>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>© <span id="yr"></span> Jeet · <span id="co"></span></p>
+  <nav aria-label="Footer"><a href="#about">About</a><a href="#projects">Projects</a><a href="#services">Services</a><a href="#contact">Contact</a></nav>
+</footer>
+
+<script src="js/vendor/gsap.min.js"></script>
+<script src="js/vendor/ScrollTrigger.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

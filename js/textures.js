@@ -1,0 +1,291 @@
+// Draws every page of the 3D book onto canvases (no image files needed).
+import * as THREE from './vendor/three.module.js';
+import { PROJECTS, CONFIG } from './data.js';
+
+const PW = 768, PH = 1024;
+const FH = '"Poppins","Trebuchet MS","Segoe UI",Arial,sans-serif';
+const FB = '"Nunito","Segoe UI",Arial,sans-serif';
+const NAVY = '#1e3a5f', SKY = '#7cc4ff';
+
+function mk() {
+  const c = document.createElement('canvas');
+  c.width = PW; c.height = PH;
+  return [c, c.getContext('2d')];
+}
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function text(ctx, s, x, y, font, color, align = 'left') {
+  ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(s, x, y);
+}
+function wrap(ctx, s, x, y, maxW, lh, font, color) {
+  ctx.font = font; ctx.fillStyle = color; ctx.textAlign = 'left';
+  const words = s.split(' '); let line = '';
+  for (const w of words) {
+    const t = line ? line + ' ' + w : w;
+    if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, x, y); line = w; y += lh; } else line = t;
+  }
+  if (line) { ctx.fillText(line, x, y); y += lh; }
+  return y;
+}
+function chip(ctx, s, x, y, bg, fg) {
+  ctx.font = `700 26px ${FB}`;
+  const w = ctx.measureText(s).width + 40;
+  rr(ctx, x, y, w, 52, 26); ctx.fillStyle = bg; ctx.fill();
+  text(ctx, s, x + 20, y + 35, `700 26px ${FB}`, fg);
+  return w + 12;
+}
+function paper(ctx, side) {
+  const g = ctx.createLinearGradient(0, 0, 0, PH);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#e9f6ff');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, PW, PH);
+  ctx.fillStyle = 'rgba(124,196,255,.20)';
+  for (let y = 44; y < PH; y += 52) for (let x = 44; x < PW; x += 52) { ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 7); ctx.fill(); }
+  const sx = side === 'L' ? PW : 0, ex = side === 'L' ? PW - 110 : 110;
+  const g2 = ctx.createLinearGradient(sx, 0, ex, 0);
+  g2.addColorStop(0, 'rgba(30,70,120,.30)'); g2.addColorStop(1, 'rgba(30,70,120,0)');
+  ctx.fillStyle = g2; ctx.fillRect(Math.min(sx, ex), 0, 110, PH);
+}
+function pageNo(ctx, n, side) {
+  text(ctx, String(n).padStart(2, '0'), side === 'L' ? 56 : PW - 56, PH - 44, `700 26px ${FH}`, 'rgba(30,58,95,.45)', side === 'L' ? 'left' : 'right');
+}
+function bot(ctx, cx, cy, s) {
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+  // antenna
+  ctx.strokeStyle = '#3d95f0'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, -78); ctx.lineTo(0, -108); ctx.stroke();
+  ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(0, -114, 12, 0, 7); ctx.fill();
+  // ears
+  ctx.fillStyle = '#ffd23f'; rr(ctx, -92, -14, 16, 40, 8); ctx.fill(); rr(ctx, 76, -14, 16, 40, 8); ctx.fill();
+  // body + head
+  ctx.fillStyle = '#5bb8ff'; ctx.beginPath(); ctx.ellipse(0, 100, 62, 66, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#f4fbff'; ctx.beginPath(); ctx.ellipse(0, 108, 38, 42, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#5bb8ff'; ctx.beginPath(); ctx.ellipse(0, 0, 86, 78, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#eaf7ff'; ctx.beginPath(); ctx.ellipse(0, 6, 66, 50, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = NAVY; ctx.beginPath(); ctx.ellipse(-26, 0, 11, 15, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(26, 0, 11, 15, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-22, -6, 4, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(30, -6, 4, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,150,190,.8)'; ctx.beginPath(); ctx.ellipse(-46, 18, 11, 7, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(46, 18, 11, 7, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = NAVY; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, 14, 14, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+  ctx.restore();
+}
+function cloud(ctx, x, y, s, a = 1) {
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#fff';
+  [[0, 0, 46], [52, -18, 56], [110, 0, 44], [56, 14, 50]].forEach(([dx, dy, r]) => { ctx.beginPath(); ctx.arc(x + dx * s, y + dy * s, r * s, 0, 7); ctx.fill(); });
+  ctx.restore();
+}
+function tex(c) {
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true;
+  return t;
+}
+
+/* ---------------- individual pages ---------------- */
+function cover() {
+  const [c, ctx] = mk();
+  const g = ctx.createLinearGradient(0, 0, PW, PH);
+  g.addColorStop(0, '#5db8ff'); g.addColorStop(.55, '#8fd0ff'); g.addColorStop(1, '#cdeaff');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, PW, PH);
+  // glossy shine
+  const sh = ctx.createLinearGradient(0, 0, PW, 0);
+  sh.addColorStop(0, 'rgba(255,255,255,.35)'); sh.addColorStop(.35, 'rgba(255,255,255,0)'); sh.addColorStop(.7, 'rgba(255,255,255,.18)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sh; ctx.fillRect(0, 0, PW, PH);
+  // spine groove
+  ctx.fillStyle = 'rgba(30,80,150,.25)'; ctx.fillRect(0, 0, 26, PH);
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(26, 0, 4, PH);
+  // border
+  ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 6; rr(ctx, 64, 54, PW - 100, PH - 108, 34); ctx.stroke();
+  cloud(ctx, 130, 920, 1.3, .9); cloud(ctx, 440, 960, 1.1, .85); cloud(ctx, 520, 130, .8, .7);
+  // logo mark
+  ctx.save(); ctx.translate(PW / 2 + 14, 230);
+  rr(ctx, -70, -70, 140, 140, 38); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.fillStyle = '#3d95f0'; ctx.beginPath(); ctx.moveTo(0, -46); ctx.lineTo(40, -23); ctx.lineTo(40, 23); ctx.lineTo(0, 46); ctx.lineTo(-40, 23); ctx.lineTo(-40, -23); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#7cc4ff'; ctx.beginPath(); ctx.moveTo(0, -46); ctx.lineTo(40, -23); ctx.lineTo(0, 0); ctx.lineTo(-40, -23); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = `800 54px ${FH}`; ctx.textAlign = 'center'; ctx.fillText('J', 0, 40);
+  ctx.restore();
+  text(ctx, "JEET'S", PW / 2 + 14, 430, `800 96px ${FH}`, '#ffffff', 'center');
+  text(ctx, '3D PORTFOLIO', PW / 2 + 14, 520, `800 64px ${FH}`, NAVY, 'center');
+  text(ctx, 'Websites you can feel', PW / 2 + 14, 580, `700 34px ${FB}`, 'rgba(30,58,95,.85)', 'center');
+  bot(ctx, PW / 2 + 14, 790, 1.15);
+  return tex(c);
+}
+
+function aboutL() {
+  const [c, ctx] = mk(); paper(ctx, 'L');
+  text(ctx, 'Hello!', 70, 190, `800 110px ${FH}`, SKY);
+  text(ctx, "I'm " + CONFIG.name, 70, 290, `800 76px ${FH}`, NAVY);
+  let y = wrap(ctx, 'I build playful, fast 3D websites that make visitors smile, explore and get in touch.', 70, 380, 580, 46, `600 34px ${FB}`, '#35557a');
+  y += 18;
+  let x = 70;
+  ['Three.js', 'GSAP', 'WebGL'].forEach(s => { x += chip(ctx, s, x, y, '#d9f0ff', NAVY); });
+  y += 70; x = 70;
+  ['Vercel', 'Cloudflare', 'SEO'].forEach(s => { x += chip(ctx, s, x, y, '#fff1b8', NAVY); });
+  bot(ctx, 520, 800, .95);
+  pageNo(ctx, 1, 'L');
+  return tex(c);
+}
+
+function aboutR() {
+  const [c, ctx] = mk(); paper(ctx, 'R');
+  text(ctx, 'Contents', 80, 180, `800 80px ${FH}`, NAVY);
+  ctx.fillStyle = SKY; rr(ctx, 80, 206, 150, 10, 5); ctx.fill();
+  let y = 320;
+  PROJECTS.forEach((p, i) => {
+    text(ctx, String(i + 1).padStart(2, '0'), 80, y, `800 34px ${FH}`, SKY);
+    ctx.font = `700 34px ${FB}`;
+    let t = p.title; while (ctx.measureText(t).width > 400) t = t.slice(0, -2);
+    if (t !== p.title) t += '…';
+    text(ctx, t, 150, y, `700 34px ${FB}`, NAVY);
+    ctx.fillStyle = 'rgba(30,58,95,.25)'; for (let dx = 0; dx < 3; dx++) { ctx.beginPath(); ctx.arc(590 + dx * 14, y - 6, 2.5, 0, 7); ctx.fill(); }
+    text(ctx, String(3 + i * 2).padStart(2, '0'), PW - 70, y, `800 30px ${FH}`, NAVY, 'right');
+    y += 78;
+  });
+  text(ctx, '→', 80, y, `800 34px ${FH}`, '#ff8a3d');
+  text(ctx, "Let's talk", 150, y, `700 34px ${FB}`, NAVY);
+  text(ctx, String(3 + PROJECTS.length * 2).padStart(2, '0'), PW - 70, y, `800 30px ${FH}`, NAVY, 'right');
+  wrap(ctx, 'Keep scrolling and the pages turn by themselves.', 80, PH - 150, 560, 40, `600 28px ${FB}`, '#5b7ea3');
+  pageNo(ctx, 2, 'R');
+  return tex(c);
+}
+
+function projL(p, i) {
+  const [c, ctx] = mk(); paper(ctx, 'L');
+  text(ctx, String(i + 1).padStart(2, '0'), 64, 250, `800 210px ${FH}`, p.palette[1] + 'cc');
+  text(ctx, p.kind.toUpperCase(), 70, 330, `800 26px ${FH}`, '#ff8a3d');
+  let y = wrap(ctx, p.title, 70, 410, 590, 66, `800 58px ${FH}`, NAVY);
+  y = wrap(ctx, p.blurb, 70, y + 20, 590, 42, `600 31px ${FB}`, '#35557a');
+  y += 24; let x = 70;
+  p.tags.forEach(t => {
+    ctx.font = `700 26px ${FB}`;
+    const w = ctx.measureText(t).width + 52;
+    if (x + w > PW - 60) { x = 70; y += 66; }
+    x += chip(ctx, t, x, y, '#d9f0ff', NAVY);
+  });
+  // "click" hint
+  rr(ctx, 70, PH - 160, 330, 70, 35); ctx.fillStyle = NAVY; ctx.fill();
+  text(ctx, 'Click the page', 112, PH - 114, `700 28px ${FB}`, '#fff');
+  ctx.strokeStyle = '#7cc4ff'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(335, PH - 125); ctx.lineTo(368, PH - 125); ctx.moveTo(356, PH - 138); ctx.lineTo(369, PH - 125); ctx.lineTo(356, PH - 112); ctx.stroke();
+  pageNo(ctx, 3 + i * 2, 'L');
+  return tex(c);
+}
+
+/* little pictures for browser windows */
+function artCube(ctx, x, y, w, h, pal) {
+  const g = ctx.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, pal[0]); g.addColorStop(1, pal[1]);
+  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  const iso = (cx, cy, s, a, b, d) => {
+    ctx.fillStyle = a; ctx.beginPath(); ctx.moveTo(cx, cy - s); ctx.lineTo(cx + s * .87, cy - s * .5); ctx.lineTo(cx, cy); ctx.lineTo(cx - s * .87, cy - s * .5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = b; ctx.beginPath(); ctx.moveTo(cx - s * .87, cy - s * .5); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + s); ctx.lineTo(cx - s * .87, cy + s * .5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = d; ctx.beginPath(); ctx.moveTo(cx + s * .87, cy - s * .5); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + s); ctx.lineTo(cx + s * .87, cy + s * .5); ctx.closePath(); ctx.fill();
+  };
+  iso(x + w * .5, y + h * .5, 120, '#bff3ff', '#5fc3ff', '#2f7bff');
+  iso(x + w * .22, y + h * .72, 52, '#fff', '#cfe6ff', '#9fc8ff');
+  iso(x + w * .8, y + h * .3, 44, '#ffe9a6', '#ffd23f', '#f2b705');
+  ctx.fillStyle = 'rgba(255,255,255,.9)'; rr(ctx, x + 36, y + 36, 190, 18, 9); ctx.fill(); rr(ctx, x + 36, y + 66, 130, 14, 7); ctx.globalAlpha = .6; ctx.fill(); ctx.globalAlpha = 1;
+}
+function artShoe(ctx, x, y, w, h, pal) {
+  ctx.fillStyle = pal[1]; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = pal[2]; ctx.globalAlpha = .45; ctx.beginPath(); ctx.arc(x + w * .5, y + h * .52, 150, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  const cx = x + w * .5, cy = y + h * .55;
+  ctx.fillStyle = '#fff'; rr(ctx, cx - 175, cy + 40, 350, 40, 20); ctx.fill();
+  ctx.fillStyle = '#e8e8f2'; rr(ctx, cx - 175, cy + 62, 350, 18, 9); ctx.fill();
+  ctx.fillStyle = pal[0]; ctx.beginPath();
+  ctx.moveTo(cx - 170, cy + 44); ctx.lineTo(cx - 166, cy - 36); ctx.quadraticCurveTo(cx - 162, cy - 78, cx - 112, cy - 76);
+  ctx.lineTo(cx - 44, cy - 62); ctx.quadraticCurveTo(cx + 20, cy - 22, cx + 94, cy - 12); ctx.quadraticCurveTo(cx + 172, cy, cx + 176, cy + 44); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx - 120, cy + 30); ctx.quadraticCurveTo(cx - 20, cy - 10, cx + 90, cy + 24); ctx.stroke();
+  ctx.lineWidth = 6; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(cx - 70 + i * 24, cy - 56 + i * 11); ctx.lineTo(cx - 40 + i * 24, cy - 46 + i * 11); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(255,255,255,.95)'; rr(ctx, x + 36, y + 34, 170, 18, 9); ctx.fill();
+}
+function artBowl(ctx, x, y, w, h, pal) {
+  ctx.fillStyle = pal[1]; ctx.fillRect(x, y, w, h);
+  const cx = x + w * .5, cy = y + h * .6;
+  ctx.fillStyle = pal[0]; ctx.beginPath(); ctx.arc(cx, cy - 10, 120, 0, Math.PI); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#a73220'; rr(ctx, cx - 128, cy - 26, 256, 22, 11); ctx.fill();
+  ctx.fillStyle = pal[0]; rr(ctx, cx - 170, cy - 8, 50, 16, 8); ctx.fill(); rr(ctx, cx + 120, cy - 8, 50, 16, 8); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+  [-50, 0, 50].forEach((dx, i) => { ctx.beginPath(); ctx.moveTo(cx + dx, cy - 50); ctx.bezierCurveTo(cx + dx - 26, cy - 90, cx + dx + 26, cy - 120 - i * 8, cx + dx, cy - 160); ctx.stroke(); });
+  ctx.fillStyle = '#fff'; rr(ctx, x + 40, y + h - 76, 120, 46, 14); ctx.fill(); rr(ctx, x + 176, y + h - 76, 120, 46, 14); ctx.fill(); rr(ctx, x + 312, y + h - 76, 120, 46, 14); ctx.fill();
+  ctx.fillStyle = pal[0]; ctx.fillRect(x + 54, y + h - 62, 60, 8); ctx.fillRect(x + 190, y + h - 62, 60, 8); ctx.fillRect(x + 326, y + h - 62, 60, 8);
+}
+function heartPath(ctx, cx, cy, s) {
+  ctx.beginPath(); ctx.moveTo(cx, cy + s * .9);
+  ctx.bezierCurveTo(cx - s * 1.6, cy - s * .1, cx - s * .9, cy - s * 1.2, cx, cy - s * .45);
+  ctx.bezierCurveTo(cx + s * .9, cy - s * 1.2, cx + s * 1.6, cy - s * .1, cx, cy + s * .9); ctx.closePath();
+}
+function artHeart(ctx, x, y, w, h, pal) {
+  const g = ctx.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, pal[0]); g.addColorStop(1, pal[1]);
+  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  const cx = x + w * .5, cy = y + h * .5;
+  ctx.shadowColor = 'rgba(255,255,255,.7)'; ctx.shadowBlur = 40; ctx.fillStyle = '#fff'; heartPath(ctx, cx, cy, 110); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(255,255,255,.55)'; heartPath(ctx, x + w * .2, y + h * .25, 26); ctx.fill(); heartPath(ctx, x + w * .82, y + h * .72, 34); ctx.fill(); heartPath(ctx, x + w * .75, y + h * .2, 18); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.95)'; rr(ctx, x + 30, y + h - 90, 190, 48, 24); ctx.fill(); rr(ctx, x + w - 190, y + h - 150, 160, 48, 24); ctx.fill();
+}
+function artBrowser(ctx, x, y, w, h, pal) { artCube(ctx, x, y, w, h, pal); }
+const ARTS = { cube: artCube, shoe: artShoe, bowl: artBowl, heart: artHeart, browser: artBrowser };
+
+function projR(p, i) {
+  const [c, ctx] = mk(); paper(ctx, 'R');
+  const g = ctx.createLinearGradient(0, 0, 0, PH); g.addColorStop(0, p.palette[1] + '40'); g.addColorStop(1, '#ffffff00');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, PW, PH);
+  text(ctx, 'LIVE PROJECT ' + String(i + 1).padStart(2, '0'), 90, 118, `800 26px ${FH}`, '#ff8a3d');
+  // live badge
+  rr(ctx, PW - 220, 82, 140, 50, 25); ctx.fillStyle = '#e6fbe9'; ctx.fill();
+  ctx.fillStyle = '#25c15a'; ctx.beginPath(); ctx.arc(PW - 190, 107, 8, 0, 7); ctx.fill();
+  text(ctx, 'LIVE', PW - 170, 116, `800 24px ${FH}`, '#1c8f43');
+  // browser window
+  const bx = 70, by = 170, bw = PW - 140, bh = 640;
+  ctx.shadowColor = 'rgba(30,70,120,.28)'; ctx.shadowBlur = 36; ctx.shadowOffsetY = 14;
+  rr(ctx, bx, by, bw, bh, 28); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.fillStyle = '#eef6ff'; ctx.save(); rr(ctx, bx, by, bw, 64, 28); ctx.clip(); ctx.fillRect(bx, by, bw, 64); ctx.restore();
+  ['#ff6b6b', '#ffd23f', '#3ddc84'].forEach((col, k) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(bx + 36 + k * 28, by + 32, 8, 0, 7); ctx.fill(); });
+  rr(ctx, bx + 130, by + 16, bw - 160, 34, 17); ctx.fillStyle = '#fff'; ctx.fill();
+  let host = p.url.replace(/^https?:\/\//, '').replace(/\/$/, ''); if (host.length > 30) host = host.slice(0, 29) + '…';
+  text(ctx, host, bx + 150, by + 40, `700 20px ${FB}`, '#5b7ea3');
+  ctx.save(); rr(ctx, bx + 14, by + 74, bw - 28, bh - 88, 18); ctx.clip();
+  (ARTS[p.art] || artCube)(ctx, bx + 14, by + 74, bw - 28, bh - 88, p.palette);
+  ctx.restore();
+  // caption
+  text(ctx, p.title, PW / 2, 880, `800 38px ${FH}`, NAVY, 'center');
+  rr(ctx, PW / 2 - 150, 912, 300, 54, 27); ctx.fillStyle = '#ffd23f'; ctx.fill();
+  text(ctx, 'Click to visit', PW / 2, 948, `800 26px ${FB}`, NAVY, 'center');
+  pageNo(ctx, 4 + i * 2, 'R');
+  return tex(c);
+}
+
+function ctaL() {
+  const [c, ctx] = mk(); paper(ctx, 'L');
+  text(ctx, 'Your', 70, 220, `800 120px ${FH}`, SKY);
+  text(ctx, 'project', 70, 340, `800 120px ${FH}`, NAVY);
+  text(ctx, 'next?', 70, 460, `800 120px ${FH}`, '#ff8a3d');
+  wrap(ctx, 'A new 3D website, a store, a launch page. Tell me the idea and I will make it feel alive.', 70, 540, 580, 46, `600 34px ${FB}`, '#35557a');
+  bot(ctx, 500, 830, 1.0);
+  pageNo(ctx, 3 + PROJECTS.length * 2 - 1, 'L');
+  return tex(c);
+}
+function ctaR() {
+  const [c, ctx] = mk(); paper(ctx, 'R');
+  const g = ctx.createLinearGradient(0, 0, PW, PH); g.addColorStop(0, '#7cc4ff'); g.addColorStop(1, '#cdeaff');
+  ctx.fillStyle = g; rr(ctx, 70, 90, PW - 140, PH - 180, 44); ctx.fill();
+  cloud(ctx, 120, 860, 1.2, .9); cloud(ctx, 420, 900, 1, .8);
+  text(ctx, "Let's build", PW / 2, 330, `800 84px ${FH}`, '#fff', 'center');
+  text(ctx, 'something', PW / 2, 420, `800 84px ${FH}`, '#fff', 'center');
+  text(ctx, 'that feels alive.', PW / 2, 510, `800 60px ${FH}`, NAVY, 'center');
+  rr(ctx, PW / 2 - 190, 600, 380, 84, 42); ctx.fillStyle = '#ffd23f'; ctx.fill();
+  text(ctx, 'Get in touch', PW / 2, 655, `800 38px ${FB}`, NAVY, 'center');
+  ctx.font = `700 26px ${FB}`; text(ctx, CONFIG.email, PW / 2, 740, `700 26px ${FB}`, 'rgba(30,58,95,.85)', 'center');
+  pageNo(ctx, 3 + PROJECTS.length * 2, 'R');
+  return tex(c);
+}
+
+export function buildTextures() {
+  const P = PROJECTS.length, N = P + 2;
+  const front = new Array(N), back = new Array(N);
+  const L = [aboutL(), ...PROJECTS.map(projL), ctaL()];   // left pages, spread 0..P+1
+  const R = [aboutR(), ...PROJECTS.map(projR)];           // right pages for spreads 0..P
+  const base = ctaR();                                     // right page of the last spread
+  front[0] = cover();
+  for (let k = 0; k < N; k++) {
+    back[k] = L[k];
+    if (k > 0) front[k] = R[k - 1];
+  }
+  return { front, back, base, N };
+}

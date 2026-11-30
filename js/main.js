@@ -1,0 +1,239 @@
+import * as THREE from './vendor/three.module.js';
+import { PROJECTS } from './data.js';
+import { buildTextures } from './textures.js';
+import { Book } from './book.js';
+import { createMascot } from './mascot.js';
+import { createProps } from './props.js';
+import { initUI } from './ui.js';
+
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smooth = (t) => t * t * (3 - 2 * t);
+const ui = initUI();
+const loader = $('#loader');
+const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
+
+(async function start() {
+  const canvas = $('#gl');
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  } catch (e) {
+    document.body.classList.add('no-webgl'); hideLoader(); return;
+  }
+  const small = Math.min(innerWidth, innerHeight) < 700;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 1.6 : 1.75));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+
+  await Promise.race([
+    Promise.all([document.fonts.load('800 40px Poppins'), document.fonts.load('700 30px Nunito')]),
+    new Promise((r) => setTimeout(r, 1800)),
+  ]).catch(() => {});
+
+  const scene = new THREE.Scene();
+  const bgc = document.createElement('canvas'); bgc.width = 2; bgc.height = 256;
+  const bx = bgc.getContext('2d'), bg = bx.createLinearGradient(0, 0, 0, 256);
+  bg.addColorStop(0, '#6fbfff'); bg.addColorStop(.5, '#a9dcff'); bg.addColorStop(1, '#eaf7ff');
+  bx.fillStyle = bg; bx.fillRect(0, 0, 2, 256);
+  const bgt = new THREE.CanvasTexture(bgc); bgt.colorSpace = THREE.SRGBColorSpace; scene.background = bgt;
+
+  scene.add(new THREE.HemisphereLight(0xeaf6ff, 0xfff0d8, 1.6));
+  const sun = new THREE.DirectionalLight(0xfff6e6, 2.3); sun.position.set(7, 14, 8);
+  sun.castShadow = true; sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
+  Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 10, bottom: -10, near: 1, far: 40 });
+  sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; sun.shadow.radius = 4;
+  scene.add(sun);
+
+  const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, .1, 200);
+
+  const tex = buildTextures();
+  const book = new Book(tex); scene.add(book.group);
+  const props = createProps(); scene.add(props.group);
+  const mascot = createMascot(); scene.add(mascot.group);
+  const N = tex.N, P = PROJECTS.length;
+
+  /* ---------- poses ---------- */
+  // cam = camera position, look = target, sx/sy = how far the scene is pushed right/down (fraction of screen),
+  // m = mascot [x, z, rotY, scale], need = half-width (world units) that must stay visible
+  const POSES = {
+    hero:     { cam: [0, 5.2, 10.6], look: [0, .2, .2], sx: .20, sy: 0,   m: [2.2, 1.8, -.25, .66], need: 4.6, say: "Hi! I'm Jeet's buddy!" },
+    about:    { cam: [0, 9.4, 7.0],  look: [0, 0, .3],  sx: .20, sy: -.03,   m: [3.7, 2.5, -.3, .5],  need: 4.8, say: 'Meet Jeet, the builder!' },
+    proj:     { cam: [0, 10.6, 4.4], look: [0, 0, .2],  sx: .17, sy: -.07,   m: [3.8, 2.7, -.35, .5], need: 4.6, say: 'Keep scrolling to flip!' },
+    services: { cam: [-1.5, 9.5, 9],  look: [0, 0, -.5], sx: 0,  sy: 0,   m: [3.9, 2.0, -.5, .55], need: 6.2, say: 'Pick something fun!' },
+    process:  { cam: [1.5, 9.5, 9],   look: [0, 0, -.5], sx: 0,  sy: 0,   m: [6.7, 2.0, -.5, .55], need: 6.2, say: 'Just 4 easy steps!' },
+    pricing:  { cam: [-1, 8.5, 9.4],  look: [0, 0, -.2], sx: 0,  sy: 0,   m: [4.4, 2.0, -.5, .55], need: 6.2, say: "Let's find your fit!" },
+    contact:  { cam: [0, 7.2, 9.4],   look: [0, 0, .4],  sx: 0,  sy: 0,   m: [4.9, 2.2, -.5, .55],  need: 5.6, say: 'Say hello! I am excited!' },
+  };
+  const PROJ_SAY = ['Click the page to visit!', 'Fancy a look? Click it!', 'Ooh, this one is fun!', "It's live! Give it a click!"];
+  const poseState = { cam: new THREE.Vector3(), look: new THREE.Vector3(), sx: 0, sy: 0, m: [0, 0, 0, 1], first: true };
+
+  const S = {}; // section offsets
+  function measure() {
+    ['hero', 'about', 'projects', 'services', 'process', 'pricing', 'contact'].forEach((id) => {
+      const el = document.getElementById(id), r = el.getBoundingClientRect();
+      S[id] = { top: r.top + scrollY, h: r.height };
+    });
+  }
+  const R = () => Math.max(1, S.projects.h - innerHeight);
+  const projY = (i) => S.projects.top + R() * (i + 1) / (N - 1);   // scroll position where project i is showing
+
+  function keys() {
+    const vh = innerHeight;
+    return [
+      [0, 'hero'], [S.about.top - vh * .85, 'hero'],
+      [S.about.top - vh * .15, 'about'], [S.about.top + vh * .35, 'about'],
+      [S.projects.top, 'proj'], [S.projects.top + R(), 'proj'],
+      [S.services.top - vh * .1, 'services'], [S.process.top - vh * .1, 'process'],
+      [S.pricing.top - vh * .1, 'pricing'], [S.contact.top - vh * .1, 'contact'],
+    ];
+  }
+  function fitPose(p) {
+    const aspect = innerWidth / innerHeight, mobile = aspect < .95;
+    const cam = new THREE.Vector3(...p.cam), look = new THREE.Vector3(...p.look);
+    const dist = cam.distanceTo(look), halfW = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist * aspect;
+    const k = Math.max(1, (mobile ? p.need * .72 : p.need) / halfW);
+    cam.sub(look).multiplyScalar(k).add(look);
+    const mk = clamp(aspect / 1.4, .42, 1);
+    return {
+      cam, look, sx: mobile ? 0 : p.sx, sy: mobile ? (p === POSES.hero ? .2 : p === POSES.proj ? -.2 : p === POSES.about ? -.12 : 0) : p.sy,
+      m: [p.m[0] * mk, p.m[1], p.m[2], p.m[3] * (mobile ? .8 : 1)],
+    };
+  }
+  function sample(y) {
+    const K = keys(); let a = K[0], b = K[K.length - 1];
+    if (y <= K[0][0]) b = a; else if (y >= b[0]) a = b;
+    else for (let i = 0; i < K.length - 1; i++) if (y >= K[i][0] && y <= K[i + 1][0]) { a = K[i]; b = K[i + 1]; break; }
+    const t = a === b || b[0] === a[0] ? 0 : smooth((y - a[0]) / (b[0] - a[0]));
+    const A = fitPose(POSES[a[1]]), B = fitPose(POSES[b[1]]);
+    return {
+      cam: A.cam.clone().lerp(B.cam, t), look: A.look.clone().lerp(B.look, t),
+      sx: A.sx + (B.sx - A.sx) * t, sy: A.sy + (B.sy - A.sy) * t,
+      m: A.m.map((v, i) => v + (B.m[i] - v) * t), name: t < .5 ? a[1] : b[1],
+    };
+  }
+  function targets(y) {
+    const vh = innerHeight, tp = new Array(N).fill(0);
+    tp[0] = clamp((y - (S.about.top - vh * .5)) / (vh * .75), 0, 1);
+    const u = clamp((y - S.projects.top) / R(), 0, 1) * (N - 1);
+    for (let k = 1; k < N; k++) tp[k] = clamp((u - (k - 1) - .2) / .6, 0, 1);   // each flip happens mid-segment, pages rest at both ends
+    return tp;
+  }
+
+  /* ---------- pointer / picking ---------- */
+  const ptr = new THREE.Vector2(0, 0), ray = new THREE.Raycaster();
+  let overCanvas = false, hit = null, bookHover = 0, bookHoverT = 0, down = null;
+  function pickAt() {
+    ray.setFromCamera(ptr, camera);
+    book.group.updateMatrixWorld(true);
+    const list = [mascot.group, ...props.pick, ...book.pickables()];
+    const h = ray.intersectObjects(list, true)[0];
+    if (!h) return null;
+    let o = h.object;
+    if (o.userData.bookPage) return { type: 'page', obj: o };
+    while (o) { if (o.userData.isMascot) return { type: 'mascot' }; if (o.userData.hover) return { type: 'prop', obj: o }; o = o.parent; }
+    return null;
+  }
+  function setHover(h) {
+    hit = h;
+    props.pick.forEach((o) => (o.userData.hover.target = h && h.obj === o ? 1 : 0));
+    mascot.setHover(h && h.type === 'mascot');
+    bookHoverT = h && h.type === 'page' ? 1 : 0;
+    const ring = document.querySelector('.cursor-ring'); if (ring) ring.classList.toggle('hover', !!h);
+    canvas.style.cursor = '';
+  }
+  addEventListener('pointermove', (e) => {
+    ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    overCanvas = e.target === canvas;
+    if (e.pointerType !== 'touch') setHover(overCanvas ? pickAt() : null);
+  }, { passive: true });
+  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t; down = null;
+    if (moved > 8 || dt > 600) return;
+    ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    const h = pickAt(); if (!h) return;
+    if (h.type === 'mascot') { mascot.jump(); return; }
+    if (h.type === 'prop') { h.obj.userData.hover.kick = 1; return; }
+    if (h.type === 'page') {
+      const cur = book.cur;
+      if (cur >= N) { go('contact'); return; }
+      if (cur === 0) { go('about'); return; }
+      const s = cur - 1;
+      if (s === 0) { scrollTo({ top: projY(0), behavior: 'smooth' }); return; }
+      if (s >= 1 && s <= P) openLink(PROJECTS[s - 1].url);
+    }
+  });
+  function go(id) { scrollTo({ top: S[id].top, behavior: 'smooth' }); }
+  function openLink(url) { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove(); }
+  ui.onDot((i) => scrollTo({ top: projY(i), behavior: 'smooth' }));
+  ui.onPrevNext((d) => { const i = clamp(ui.panelIndex + d, -1, P); scrollTo({ top: i < 0 ? S.projects.top : projY(i), behavior: 'smooth' }); });
+
+  /* ---------- bubble ---------- */
+  const bubble = $('#bubble'); let bubbleText = '', bubbleHide = 0; const v3 = new THREE.Vector3();
+  function say(text) {
+    if (text === bubbleText) return; bubbleText = text; bubble.firstElementChild.textContent = text; bubble.classList.add('show');
+    if (window.gsap) gsap.fromTo(bubble.firstElementChild, { scale: .5, transformOrigin: '50% 130%' }, { scale: 1, duration: .55, ease: 'back.out(2.4)' });
+    bubbleHide = 5.5;
+  }
+
+  /* ---------- resize ---------- */
+  function resize() {
+    renderer.setSize(innerWidth, innerHeight, false);
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); measure();
+  }
+  addEventListener('resize', resize); resize();
+  addEventListener('load', measure);
+  new ResizeObserver(measure).observe(document.body);
+
+  /* ---------- loop ---------- */
+  const prog = new Array(N).fill(0); let last = performance.now(), t = 0, frames = 0, activeName = '', lastProj = -2;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
+    const y = scrollY, s = sample(y), k = poseState.first ? 1 : 1 - Math.exp(-dt * 4.2);
+    poseState.first = false;
+    poseState.cam.lerp(s.cam, k); poseState.look.lerp(s.look, k);
+    poseState.sx += (s.sx - poseState.sx) * k; poseState.sy += (s.sy - poseState.sy) * k;
+    poseState.m = poseState.m.map((v, i) => v + (s.m[i] - v) * k);
+    camera.position.copy(poseState.cam).add(v3.set(ptr.x * .45, ptr.y * .25, 0));
+    camera.lookAt(poseState.look);
+    camera.setViewOffset(innerWidth, innerHeight, -poseState.sx * innerWidth, -poseState.sy * innerHeight, innerWidth, innerHeight);
+
+    const tp = targets(y), kp = 1 - Math.exp(-dt * 7);
+    for (let i = 0; i < N; i++) { prog[i] += (tp[i] - prog[i]) * kp; if (Math.abs(tp[i] - prog[i]) < .003) prog[i] = tp[i]; }
+    bookHover += (bookHoverT - bookHover) * (1 - Math.exp(-dt * 9));
+    book.update(prog, bookHover);
+
+    mascot.group.position.set(poseState.m[0], 0.05, poseState.m[1]);
+    mascot.group.rotation.y = poseState.m[2]; mascot.group.scale.setScalar(poseState.m[3]);
+    mascot.update(dt, t, ptr);
+    props.update(dt, t);
+    if (frames % 4 === 0 && overCanvas && !down) setHover(pickAt());
+
+    // panel + bubble text
+    let sum = 0; for (const p of prog) sum += p;
+    const spread = Math.round(sum) - 1;                              // 0 about, 1..P projects, P+1 cta
+    const inProj = y > S.projects.top - innerHeight * .4 && y < S.projects.top + R() + innerHeight * .4;
+    if (inProj) {
+      const pi = clamp(spread - 1, -1, P);
+      ui.setPanel(pi);
+      if (pi !== lastProj) { lastProj = pi; say(pi < 0 ? POSES.proj.say : pi >= P ? 'Your project next?!' : PROJ_SAY[pi % PROJ_SAY.length]); }
+    } else if (s.name !== activeName) { activeName = s.name; lastProj = -2; say(POSES[s.name].say); }
+
+    bubbleHide -= dt;
+    mascot.headWorld(v3).project(camera);
+    const sx = (v3.x * .5 + .5) * innerWidth, sy = (-v3.y * .5 + .5) * innerHeight;
+    const mobile = innerWidth / innerHeight < .95, bubbleOk = !mobile || activeName === 'hero' || inProj;
+    const vis = bubbleOk && v3.z < 1 && sx > 70 && sx < innerWidth - 70 && sy > 90 && bubbleHide > 0;
+    bubble.style.transform = `translate(${sx}px,${sy - 8}px) translate(-50%,-100%)`;
+    bubble.classList.toggle('show', vis);
+
+    if (++frames === 3) { hideLoader(); }
+    renderer.render(scene, camera);
+  }
+  // make the bubble use its own scale via gsap on an inner transform-free property
+  bubble.style.left = '0'; bubble.style.top = '0';
+  requestAnimationFrame(frame);
+  window.__dbg = { scene, camera, book, mascot, prog, S, poseState, renderer };
+})();

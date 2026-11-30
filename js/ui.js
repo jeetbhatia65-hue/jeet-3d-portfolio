@@ -1,0 +1,142 @@
+// Page UI: cursor, magnetic buttons, tilt cards, reveals, counters, nav, form, project panel.
+import { CONFIG, PROJECTS } from './data.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const fine = matchMedia('(hover:hover) and (pointer:fine)').matches;
+
+export function initUI() {
+  // basics from config
+  $('#yr').textContent = new Date().getFullYear();
+  $('#co').textContent = CONFIG.company;
+  const mail = $('#c-mail'); mail.href = 'mailto:' + CONFIG.email; $('#c-mail-text').textContent = CONFIG.email;
+  if (CONFIG.whatsapp) { const w = $('#c-wa'); w.hidden = false; w.href = 'https://wa.me/' + CONFIG.whatsapp; }
+  $('#c-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(CONFIG.email); $('#c-copy span').textContent = 'Copied!'; }
+    catch { $('#c-copy span').textContent = CONFIG.email; }
+    setTimeout(() => { $('#c-copy span').textContent = 'Copy email'; }, 1800);
+  });
+  $('#c-form').addEventListener('submit', (e) => {
+    e.preventDefault(); const f = e.target, note = $('#form-note');
+    const name = f.name.value.trim(), email = f.email.value.trim(), msg = f.msg.value.trim();
+    if (!name || !/^\S+@\S+\.\S+$/.test(email) || !msg) { note.textContent = 'Please fill in all three fields.'; return; }
+    const body = `${msg}\n\n— ${name} (${email})`;
+    location.href = `mailto:${CONFIG.email}?subject=${encodeURIComponent('3D website enquiry from ' + name)}&body=${encodeURIComponent(body)}`;
+    note.textContent = `Your email app should open now. If it doesn't, write to ${CONFIG.email}.`;
+  });
+
+  // split hero words (hover jump)
+  const h1 = $('.split');
+  if (h1) {
+    const walk = (node) => {
+      [...node.childNodes].forEach((n) => {
+        if (n.nodeType === 3) {
+          const frag = document.createDocumentFragment();
+          n.textContent.split(/(\s+)/).forEach((t) => {
+            if (!t.trim()) { frag.append(t); return; }
+            const s = document.createElement('span'); s.className = 'w'; s.textContent = t; frag.append(s);
+          });
+          n.replaceWith(frag);
+        } else if (n.nodeType === 1 && !n.classList.contains('hl')) walk(n);
+      });
+    };
+    walk(h1);
+    $$('.hl', h1).forEach((e) => e.classList.add('w'));
+  }
+
+  // nav
+  const burger = $('#burger'), links = $('#links');
+  burger.addEventListener('click', () => { const o = links.classList.toggle('open'); burger.setAttribute('aria-expanded', o); });
+  links.addEventListener('click', () => { links.classList.remove('open'); burger.setAttribute('aria-expanded', false); });
+  let lastY = scrollY;
+  addEventListener('scroll', () => {
+    const y = scrollY; $('#nav').classList.toggle('hide', y > lastY + 4 && y > 300 && !links.classList.contains('open')); if (Math.abs(y - lastY) > 4) lastY = y;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    $('.progress span').style.width = (max > 0 ? (y / max) * 100 : 0) + '%';
+  }, { passive: true });
+  const secs = $$('main section[id]'); const navA = $$('.links a');
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) navA.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id)); }), { rootMargin: '-45% 0px -50% 0px' });
+  secs.forEach(s => io.observe(s));
+
+  // reveal + counters
+  const rio = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return; const el = e.target; rio.unobserve(el);
+    const d = [...el.parentElement.children].indexOf(el) * 90; setTimeout(() => el.classList.add('in'), d);
+    $$('[data-count]', el).forEach(count);
+  }), { threshold: .18 });
+  $$('.reveal').forEach(el => rio.observe(el));
+  function count(el) {
+    const to = +el.dataset.count, suf = el.dataset.suffix || ''; const t0 = performance.now();
+    const step = (t) => { const p = Math.min(1, (t - t0) / 1400), e = 1 - Math.pow(1 - p, 3); el.textContent = Math.round(to * e) + suf; if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+
+  // ripple on buttons
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('.btn'); if (!b) return;
+    const r = b.getBoundingClientRect(), s = Math.max(r.width, r.height), sp = document.createElement('span'); sp.className = 'ripple';
+    sp.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s / 2}px;top:${e.clientY - r.top - s / 2}px`; b.append(sp); setTimeout(() => sp.remove(), 750);
+  });
+
+  if (fine) {
+    document.body.classList.add('has-cursor');
+    // cursor + bubble trail
+    const ring = $('.cursor-ring'), dot = $('.cursor-dot'); let mx = innerWidth / 2, my = innerHeight / 2, rx = mx, ry = my, lastT = 0;
+    addEventListener('pointermove', (e) => {
+      mx = e.clientX; my = e.clientY; dot.style.transform = `translate(${mx}px,${my}px)`;
+      const now = performance.now();
+      if (now - lastT > 55) { lastT = now; const t = document.createElement('i'); t.className = 'trail'; const s = 6 + Math.random() * 10; t.style.cssText = `width:${s}px;height:${s}px;left:${mx - s / 2}px;top:${my - s / 2}px`; document.body.append(t);
+        t.animate([{ transform: 'translate(0,0) scale(1)', opacity: .9 }, { transform: `translate(${(Math.random() - .5) * 26}px,${-30 - Math.random() * 30}px) scale(.3)`, opacity: 0 }], { duration: 750, easing: 'ease-out' }).onfinish = () => t.remove(); }
+    }, { passive: true });
+    (function loop() { rx += (mx - rx) * .2; ry += (my - ry) * .2; ring.style.transform = `translate(${rx}px,${ry}px)`; requestAnimationFrame(loop); })();
+    document.addEventListener('pointerover', (e) => { if (e.target.closest('a,button,input,textarea,.tilt,.stat,.chips span,.w')) ring.classList.add('hover'); });
+    document.addEventListener('pointerout', (e) => { if (e.target.closest('a,button,input,textarea,.tilt,.stat,.chips span,.w')) ring.classList.remove('hover'); });
+    document.addEventListener('pointerdown', () => ring.classList.add('down'));
+    document.addEventListener('pointerup', () => ring.classList.remove('down'));
+
+    // magnetic buttons
+    $$('.magnetic').forEach((b) => {
+      b.addEventListener('pointermove', (e) => { const r = b.getBoundingClientRect(); const x = (e.clientX - r.left - r.width / 2) * .28, y = (e.clientY - r.top - r.height / 2) * .38; b.style.transform = `translate(${x}px,${y - 4}px) scale(1.05)`; });
+      b.addEventListener('pointerleave', () => { b.style.transform = ''; });
+    });
+    // tilt cards
+    $$('.tilt').forEach((c) => {
+      c.addEventListener('pointermove', (e) => { const r = c.getBoundingClientRect(); const px = (e.clientX - r.left) / r.width - .5, py = (e.clientY - r.top) / r.height - .5; c.style.transition = 'box-shadow .4s,background .3s'; c.style.transform = `perspective(800px) rotateY(${px * 12}deg) rotateX(${-py * 12}deg) translateY(-8px) scale(1.02)`; });
+      c.addEventListener('pointerleave', () => { c.style.transition = 'box-shadow .4s,background .3s,transform .6s cubic-bezier(.22,1.4,.36,1),opacity .8s'; c.style.transform = ''; });
+    });
+  }
+
+  // project panel
+  const panel = $('#proj-panel'), dots = $('#pp-dots');
+  PROJECTS.forEach((p, i) => { const b = document.createElement('button'); b.setAttribute('aria-label', 'Project ' + (i + 1) + ': ' + p.title); b.dataset.i = i; dots.append(b); });
+  let cur = -2;
+  function setPanel(i) {
+    if (i === cur) return; cur = i; panel.classList.add('swap');
+    setTimeout(() => {
+      const P = PROJECTS.length; const visit = $('#pp-visit'), vt = $('#pp-visit-t');
+      if (i < 0) {
+        $('#pp-kind').textContent = 'My 3D projects'; $('#pp-num').textContent = '★'; $('#pp-title').textContent = 'Flip through the book';
+        $('#pp-blurb').textContent = 'Keep scrolling and the pages turn. Hover a page to peek, click it to visit the live website.';
+        $('#pp-tags').innerHTML = ''; visit.href = '#projects'; visit.removeAttribute('target'); vt.textContent = 'Scroll to start';
+      } else if (i >= P) {
+        $('#pp-kind').textContent = 'What\'s next?'; $('#pp-num').textContent = '♥'; $('#pp-title').textContent = 'Your project next?';
+        $('#pp-blurb').textContent = 'A 3D website, a store, a launch page — tell me the idea and I\'ll make it feel alive.';
+        $('#pp-tags').innerHTML = ''; visit.href = '#contact'; visit.removeAttribute('target'); vt.textContent = 'Start a project';
+      } else {
+        const p = PROJECTS[i];
+        $('#pp-kind').textContent = p.kind; $('#pp-num').textContent = String(i + 1).padStart(2, '0'); $('#pp-title').textContent = p.title; $('#pp-blurb').textContent = p.blurb;
+        $('#pp-tags').innerHTML = p.tags.map(t => `<span>${t}</span>`).join(''); visit.href = p.url; visit.target = '_blank'; vt.textContent = 'Visit live site';
+      }
+      $$('button', dots).forEach((b, k) => b.classList.toggle('on', k === i));
+      panel.classList.remove('swap');
+    }, 200);
+  }
+  setPanel(-1);
+
+  return {
+    setPanel,
+    onDot(fn) { dots.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) fn(+b.dataset.i); }); },
+    onPrevNext(fn) { $('#pp-prev').addEventListener('click', () => fn(-1)); $('#pp-next').addEventListener('click', () => fn(1)); },
+    get panelIndex() { return cur; },
+  };
+}
