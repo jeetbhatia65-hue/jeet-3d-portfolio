@@ -1,6 +1,6 @@
 // Draws every page of the 3D book onto canvases (no image files needed).
 import * as THREE from './vendor/three.module.js';
-import { PROJECTS, CONFIG } from './data.js?v=4';
+import { PROJECTS, CONFIG } from './data.js?v=5';
 
 const PW = 768, PH = 1024;
 const FH = '"Poppins","Trebuchet MS","Segoe UI",Arial,sans-serif';
@@ -281,8 +281,32 @@ function artMenu(ctx, x, y, w, h, pal) {
   ctx.fillStyle = 'rgba(244,239,228,.95)'; rr(ctx, x + w - 112, y + 26, 84, 42, 21); ctx.fill();
   text(ctx, '3D', x + w - 70, y + 55, `800 22px ${FH}`, pal[0], 'center');
 }
+function artCommunity(ctx, x, y, w, h, pal) {
+  const g = ctx.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, pal[0]); g.addColorStop(1, pal[1]);
+  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  const cx = x + w * .5, cy = y + h * .58, R = Math.min(w, h) * .31;
+  ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(cx, cy, R + 48, 0, 7); ctx.fill();
+  const spots = Array.from({ length: 6 }, (_, k) => { const a = -Math.PI / 2 + k * Math.PI / 3; return [cx + Math.cos(a) * R, cy + Math.sin(a) * R]; });
+  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 4; ctx.setLineDash([2, 12]); ctx.lineCap = 'round';
+  spots.forEach(([sx, sy], k) => { const [nx, ny] = spots[(k + 1) % 6]; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(sx, sy); ctx.lineTo(nx, ny); ctx.stroke(); });
+  ctx.setLineDash([]);
+  ctx.shadowColor = 'rgba(255,255,255,.7)'; ctx.shadowBlur = 30; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, 74, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  text(ctx, '50+', cx, cy + 20, `800 56px ${FH}`, pal[0], 'center');
+  const ic = pal[0];
+  const icons = [
+    (ax, ay) => { ctx.fillStyle = ic; rr(ctx, ax - 20, ay - 14, 18, 28, 3); ctx.fill(); rr(ctx, ax + 2, ay - 14, 18, 28, 3); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(ax - 15, ay - 6, 9, 3); ctx.fillRect(ax + 7, ay - 6, 9, 3); ctx.fillRect(ax - 15, ay + 1, 9, 3); ctx.fillRect(ax + 7, ay + 1, 9, 3); },
+    (ax, ay) => { ctx.fillStyle = ic; ctx.beginPath(); ctx.moveTo(ax - 22, ay + 2); ctx.lineTo(ax + 22, ay - 16); ctx.lineTo(ax + 6, ay + 18); ctx.lineTo(ax - 2, ay + 6); ctx.closePath(); ctx.fill(); },
+    (ax, ay) => { ctx.fillStyle = ic; rr(ctx, ax - 22, ay - 12, 44, 30, 7); ctx.fill(); rr(ctx, ax - 8, ay - 19, 16, 9, 3); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ax, ay + 3, 9, 0, 7); ctx.fill(); ctx.fillStyle = ic; ctx.beginPath(); ctx.arc(ax, ay + 3, 5, 0, 7); ctx.fill(); },
+    (ax, ay) => { ctx.fillStyle = ic; ctx.beginPath(); ctx.ellipse(ax, ay, 12, 22, .7, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(ax - 12, ay + 12); ctx.lineTo(ax + 12, ay - 12); ctx.stroke(); },
+    (ax, ay) => { ctx.strokeStyle = ic; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(ax, ay, 19, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.ellipse(ax, ay, 8, 19, 0, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(ax - 19, ay); ctx.lineTo(ax + 19, ay); ctx.stroke(); },
+    (ax, ay) => { ctx.fillStyle = ic; rr(ctx, ax - 20, ay - 16, 40, 36, 6); ctx.fill(); ctx.fillStyle = '#fff'; for (let r = 0; r < 2; r++) for (let q = 0; q < 3; q++) { ctx.fillRect(ax - 13 + q * 10, ay - 2 + r * 9, 6, 6); } ctx.fillStyle = ic; ctx.fillRect(ax - 12, ay - 22, 5, 10); ctx.fillRect(ax + 7, ay - 22, 5, 10); },
+  ];
+  spots.forEach(([sx, sy], k) => { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sx, sy, 40, 0, 7); ctx.fill(); icons[k](sx, sy); });
+  ctx.fillStyle = 'rgba(255,255,255,.95)'; rr(ctx, x + 32, y + 30, 318, 42, 21); ctx.fill();
+  text(ctx, 'CLUBS · TRAVEL · EVENTS', x + 52, y + 58, `800 19px ${FH}`, pal[0]);
+}
 function artBrowser(ctx, x, y, w, h, pal) { artCube(ctx, x, y, w, h, pal); }
-const ARTS = { cube: artCube, shoe: artShoe, bowl: artBowl, heart: artHeart, burger: artBurger, paw: artPaw, menu: artMenu, browser: artBrowser };
+const ARTS = { cube: artCube, shoe: artShoe, bowl: artBowl, heart: artHeart, community: artCommunity, burger: artBurger, paw: artPaw, menu: artMenu, browser: artBrowser };
 
 function projR(p, i) {
   const [c, ctx] = mk(); paper(ctx, 'R');

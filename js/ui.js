@@ -1,5 +1,5 @@
 // Page UI: cursor, magnetic buttons, tilt cards, reveals, counters, nav, form, project panel.
-import { CONFIG, PROJECTS, waLink } from './data.js?v=4';
+import { CONFIG, PROJECTS, waLink } from './data.js?v=5';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];

@@ -18,7 +18,7 @@ export const CONFIG = {
 export const waLink = (text = CONFIG.whatsappMessage) =>
   `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;
 
-// art: 'cube' | 'shoe' | 'bowl' | 'heart' | 'burger' | 'paw' | 'menu' | 'browser'  (the little picture drawn on the page)
+// art: 'cube' | 'shoe' | 'bowl' | 'heart' | 'community' | 'burger' | 'paw' | 'menu' | 'browser'  (the little picture drawn on the page)
 // palette: [dark, light, accent]
 export const PROJECTS = [
   {
@@ -50,11 +50,11 @@ export const PROJECTS = [
   },
   {
     title: 'BuzzLoveForever',
-    kind: 'Dating platform',
-    blurb: 'A playful, modern dating site with a German edition, designed for smooth scrolling and high conversion.',
+    kind: '50+ lifestyle community',
+    blurb: 'An international lifestyle community for people aged 50+, built around interest groups, travel, events and learning, with English and German editions.',
     url: 'https://buzzloveforever.online',
     tags: ['Design', 'Multi-language', 'Performance'],
-    art: 'heart',
+    art: 'community',
     palette: ['#a56cff', '#ff8fb8', '#ffffff'],
   },
   {
@@ -74,5 +74,14 @@ export const PROJECTS = [
     tags: ['3D scroll', 'Tailwind', 'GitHub Pages'],
     art: 'paw',
     palette: ['#2f4f38', '#d4af37', '#e8dfd1'],
+  },
+  {
+    title: 'Saffron & Sage',
+    kind: '3D restaurant menu',
+    blurb: 'A QR-code restaurant menu: guests open it at their table, spin real 3D models of each dish and switch languages. Comes with an admin panel to manage dishes.',
+    url: 'https://jeetbhatia65-hue.github.io/saffron-sage-menu/',
+    tags: ['Three.js', '3D dishes', 'QR menu', 'GitHub Pages'],
+    art: 'menu',
+    palette: ['#1f1915', '#a8834a', '#f4efe4'],
   },
 ];
