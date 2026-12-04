@@ -18,7 +18,7 @@ export const CONFIG = {
 export const waLink = (text = CONFIG.whatsappMessage) =>
   `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;
 
-// art: 'cube' | 'shoe' | 'bowl' | 'heart' | 'browser'  (the little picture drawn on the page)
+// art: 'cube' | 'shoe' | 'bowl' | 'heart' | 'burger' | 'paw' | 'menu' | 'browser'  (the little picture drawn on the page)
 // palette: [dark, light, accent]
 export const PROJECTS = [
   {
@@ -56,5 +56,23 @@ export const PROJECTS = [
     tags: ['Design', 'Multi-language', 'Performance'],
     art: 'heart',
     palette: ['#a56cff', '#ff8fb8', '#ffffff'],
+  },
+  {
+    title: 'Singhs Burger',
+    kind: 'Burger ordering website',
+    blurb: 'Build your own smash burger: pick the bun, patties, toppings and sauces, watch it stack up in a 3D takeaway box, add sides and order for pickup or delivery.',
+    url: 'https://singhs-burger-demo.netlify.app/',
+    tags: ['Next.js', 'Burger builder', 'GSAP', 'Netlify'],
+    art: 'burger',
+    palette: ['#3a2112', '#ffb627', '#fff1d6'],
+  },
+  {
+    title: 'Paw & Care',
+    kind: 'Pet grooming website',
+    blurb: 'A premium dog grooming and pet spa site with a 151-frame scroll animation, services, pricing, mobile grooming, booking and FAQ.',
+    url: 'https://jeetbhatia65-hue.github.io/paw-and-care/',
+    tags: ['3D scroll', 'Tailwind', 'GitHub Pages'],
+    art: 'paw',
+    palette: ['#2f4f38', '#d4af37', '#e8dfd1'],
   },
 ];

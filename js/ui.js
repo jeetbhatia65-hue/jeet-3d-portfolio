@@ -1,5 +1,5 @@
 // Page UI: cursor, magnetic buttons, tilt cards, reveals, counters, nav, form, project panel.
-import { CONFIG, PROJECTS, waLink } from './data.js?v=3';
+import { CONFIG, PROJECTS, waLink } from './data.js?v=4';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -9,6 +9,7 @@ export function initUI() {
   // basics from config
   $('#yr').textContent = new Date().getFullYear();
   $('#co').textContent = CONFIG.company;
+  const statSites = $('#stat-sites'); if (statSites) statSites.dataset.count = PROJECTS.length;
   const mail = $('#c-mail'); mail.href = 'mailto:' + CONFIG.email; $('#c-mail-text').textContent = CONFIG.email;
   // WhatsApp click-to-chat everywhere (.wa-link), number shown in .wa-num
   const hasWA = !!CONFIG.whatsapp;

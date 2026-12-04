@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three.module.js';
-import { PROJECTS, CONFIG, waLink } from './data.js?v=3';
-import { buildTextures } from './textures.js?v=3';
+import { PROJECTS, CONFIG, waLink } from './data.js?v=4';
+import { buildTextures } from './textures.js?v=4';
 import { Book } from './book.js';
 import { createMascot } from './mascot.js';
 import { createProps } from './props.js';
-import { initUI } from './ui.js?v=3';
+import { initUI } from './ui.js?v=4';
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -48,6 +48,8 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
   const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, .1, 200);
 
   const tex = buildTextures();
+  // the projects section grows with the number of book leaves, so each page turn keeps the same scroll length
+  document.getElementById('projects').style.height = `calc(100svh * ${(1 + (tex.N - 1) * 1.08).toFixed(2)})`;
   const book = new Book(tex); scene.add(book.group);
   const props = createProps(); scene.add(props.group);
   const mascot = createMascot(); scene.add(mascot.group);

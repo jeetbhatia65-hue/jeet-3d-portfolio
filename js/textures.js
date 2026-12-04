@@ -1,16 +1,18 @@
 // Draws every page of the 3D book onto canvases (no image files needed).
 import * as THREE from './vendor/three.module.js';
-import { PROJECTS, CONFIG } from './data.js?v=3';
+import { PROJECTS, CONFIG } from './data.js?v=4';
 
 const PW = 768, PH = 1024;
 const FH = '"Poppins","Trebuchet MS","Segoe UI",Arial,sans-serif';
 const FB = '"Nunito","Segoe UI",Arial,sans-serif';
 const NAVY = '#1e3a5f', SKY = '#7cc4ff';
 
+const RS = Math.min(innerWidth, innerHeight) < 700 ? 0.75 : 1;   // lighter page textures on phones
 function mk() {
   const c = document.createElement('canvas');
-  c.width = PW; c.height = PH;
-  return [c, c.getContext('2d')];
+  c.width = Math.round(PW * RS); c.height = Math.round(PH * RS);
+  const ctx = c.getContext('2d'); ctx.scale(RS, RS);
+  return [c, ctx];
 }
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 function text(ctx, s, x, y, font, color, align = 'left') {
@@ -126,20 +128,22 @@ function aboutR() {
   const [c, ctx] = mk(); paper(ctx, 'R');
   text(ctx, 'Contents', 80, 180, `800 80px ${FH}`, NAVY);
   ctx.fillStyle = SKY; rr(ctx, 80, 206, 150, 10, 5); ctx.fill();
+  // the list shrinks to fit as projects are added
+  const lh = Math.min(78, Math.floor((PH - 540) / (PROJECTS.length + 1))), fs = lh >= 72 ? 34 : lh >= 58 ? 30 : 26;
   let y = 320;
   PROJECTS.forEach((p, i) => {
-    text(ctx, String(i + 1).padStart(2, '0'), 80, y, `800 34px ${FH}`, SKY);
-    ctx.font = `700 34px ${FB}`;
+    text(ctx, String(i + 1).padStart(2, '0'), 80, y, `800 ${fs}px ${FH}`, SKY);
+    ctx.font = `700 ${fs}px ${FB}`;
     let t = p.title; while (ctx.measureText(t).width > 400) t = t.slice(0, -2);
     if (t !== p.title) t += '…';
-    text(ctx, t, 150, y, `700 34px ${FB}`, NAVY);
+    text(ctx, t, 150, y, `700 ${fs}px ${FB}`, NAVY);
     ctx.fillStyle = 'rgba(30,58,95,.25)'; for (let dx = 0; dx < 3; dx++) { ctx.beginPath(); ctx.arc(590 + dx * 14, y - 6, 2.5, 0, 7); ctx.fill(); }
-    text(ctx, String(3 + i * 2).padStart(2, '0'), PW - 70, y, `800 30px ${FH}`, NAVY, 'right');
-    y += 78;
+    text(ctx, String(3 + i * 2).padStart(2, '0'), PW - 70, y, `800 ${fs - 4}px ${FH}`, NAVY, 'right');
+    y += lh;
   });
-  text(ctx, '→', 80, y, `800 34px ${FH}`, '#ff8a3d');
-  text(ctx, "Let's talk", 150, y, `700 34px ${FB}`, NAVY);
-  text(ctx, String(3 + PROJECTS.length * 2).padStart(2, '0'), PW - 70, y, `800 30px ${FH}`, NAVY, 'right');
+  text(ctx, '→', 80, y, `800 ${fs}px ${FH}`, '#ff8a3d');
+  text(ctx, "Let's talk", 150, y, `700 ${fs}px ${FB}`, NAVY);
+  text(ctx, String(3 + PROJECTS.length * 2).padStart(2, '0'), PW - 70, y, `800 ${fs - 4}px ${FH}`, NAVY, 'right');
   wrap(ctx, 'Keep scrolling and the pages turn by themselves.', 80, PH - 150, 560, 40, `600 28px ${FB}`, '#5b7ea3');
   pageNo(ctx, 2, 'R');
   return tex(c);
@@ -218,8 +222,67 @@ function artHeart(ctx, x, y, w, h, pal) {
   ctx.fillStyle = 'rgba(255,255,255,.55)'; heartPath(ctx, x + w * .2, y + h * .25, 26); ctx.fill(); heartPath(ctx, x + w * .82, y + h * .72, 34); ctx.fill(); heartPath(ctx, x + w * .75, y + h * .2, 18); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,.95)'; rr(ctx, x + 30, y + h - 90, 190, 48, 24); ctx.fill(); rr(ctx, x + w - 190, y + h - 150, 160, 48, 24); ctx.fill();
 }
+function artBurger(ctx, x, y, w, h, pal) {
+  const g = ctx.createLinearGradient(x, y, x, y + h); g.addColorStop(0, pal[1]); g.addColorStop(1, '#ff6b35');
+  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  ctx.save(); ctx.translate(x + w / 2, y + h * .56); ctx.fillStyle = 'rgba(255,255,255,.13)';
+  for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-46, -h); ctx.lineTo(46, -h); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+  const cx = x + w / 2, by = y + h * .8, bw = 300, L = cx - bw / 2;
+  ctx.fillStyle = 'rgba(70,25,0,.28)'; ctx.beginPath(); ctx.ellipse(cx, by + 16, bw * .58, 22, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#e39a43'; rr(ctx, L, by - 46, bw, 46, 22); ctx.fill();
+  ctx.fillStyle = pal[0]; rr(ctx, L - 10, by - 94, bw + 20, 52, 26); ctx.fill();
+  ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.moveTo(L, by - 106);
+  for (let i = 0; i < 6; i++) { const px = L + i * bw / 6; ctx.lineTo(px, by - 100); ctx.lineTo(px + bw / 12, by - 70 - (i % 2) * 14); ctx.lineTo(px + bw / 6, by - 100); }
+  ctx.lineTo(L + bw, by - 106); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#4cc47c'; ctx.beginPath(); ctx.moveTo(L - 16, by - 104);
+  for (let i = 0; i < 10; i++) { const s0 = L - 16 + i * (bw + 32) / 10; ctx.quadraticCurveTo(s0 + (bw + 32) / 20, by - 122 + (i % 2) * 22, s0 + (bw + 32) / 10, by - 106); }
+  ctx.lineTo(L + bw + 16, by - 118); ctx.lineTo(L - 16, by - 118); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#e63946'; rr(ctx, L + 12, by - 136, bw - 24, 22, 11); ctx.fill();
+  ctx.fillStyle = '#f2b35e'; ctx.beginPath(); ctx.moveTo(L, by - 130); ctx.bezierCurveTo(L, by - 262, L + bw, by - 262, L + bw, by - 130); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.beginPath(); ctx.ellipse(cx - 62, by - 206, 62, 17, -.3, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff7e0'; [[-92, -172], [-40, -204], [10, -188], [62, -206], [102, -166], [-8, -152], [44, -160], [-70, -146]].forEach(([dx, dy], i) => { ctx.beginPath(); ctx.ellipse(cx + dx, by + dy, 9, 5, i * .5, 0, 7); ctx.fill(); });
+  ctx.fillStyle = 'rgba(255,255,255,.95)'; rr(ctx, x + 32, y + 30, 196, 42, 21); ctx.fill();
+  text(ctx, 'BUILD YOURS', x + 52, y + 59, `800 20px ${FH}`, pal[0]);
+}
+function artPaw(ctx, x, y, w, h, pal) {
+  const g = ctx.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, pal[0]); g.addColorStop(1, '#1b3322');
+  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  const cx = x + w * .5, cy = y + h * .56;
+  ctx.fillStyle = 'rgba(232,223,209,.12)'; ctx.beginPath(); ctx.arc(cx, cy, 215, 0, 7); ctx.fill();
+  ctx.fillStyle = pal[2];
+  ctx.beginPath(); ctx.ellipse(cx, cy + 52, 108, 88, 0, 0, 7); ctx.fill();
+  [[-124, -38, 42, 54, -.5], [-50, -102, 45, 58, -.15], [50, -102, 45, 58, .15], [124, -38, 42, 54, .5]].forEach(([dx, dy, rx, ry, r]) => { ctx.beginPath(); ctx.ellipse(cx + dx, cy + dy, rx, ry, r, 0, 7); ctx.fill(); });
+  ctx.fillStyle = '#e1a8b0'; heartPath(ctx, cx, cy + 56, 30); ctx.fill();
+  ctx.fillStyle = pal[1];
+  [[x + 90, y + 120, 16], [x + w - 100, y + 150, 20], [x + w - 80, y + h - 110, 13], [x + 110, y + h - 90, 11]].forEach(([sx, sy, r]) => {
+    ctx.beginPath(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, q = k % 2 ? r * .36 : r; ctx.lineTo(sx + Math.cos(a) * q, sy + Math.sin(a) * q); } ctx.closePath(); ctx.fill();
+  });
+  ctx.fillStyle = 'rgba(255,255,255,.95)'; rr(ctx, x + 32, y + 30, 226, 42, 21); ctx.fill();
+  text(ctx, 'GROOMING & SPA', x + 52, y + 58, `800 19px ${FH}`, pal[0]);
+}
+function artMenu(ctx, x, y, w, h, pal) {
+  ctx.fillStyle = pal[0]; ctx.fillRect(x, y, w, h);
+  const g = ctx.createRadialGradient(x + w * .5, y + h * .55, 30, x + w * .5, y + h * .55, w * .62); g.addColorStop(0, 'rgba(244,239,228,.24)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  const cx = x + w * .5, cy = y + h * .6;
+  ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.ellipse(cx + 8, cy + 22, 212, 70, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#f4efe4'; ctx.beginPath(); ctx.ellipse(cx, cy, 212, 72, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = pal[1]; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(cx, cy, 182, 58, 0, 0, 7); ctx.stroke();
+  [[-72, 2], [8, -12], [82, 4]].forEach(([dx, dy], i) => {
+    ctx.fillStyle = i === 1 ? '#e59d42' : '#f0b35c'; ctx.beginPath(); ctx.moveTo(cx + dx, cy + dy - 94); ctx.lineTo(cx + dx + 54, cy + dy + 6); ctx.lineTo(cx + dx - 54, cy + dy + 6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.moveTo(cx + dx, cy + dy - 94); ctx.lineTo(cx + dx - 14, cy + dy + 6); ctx.lineTo(cx + dx - 54, cy + dy + 6); ctx.closePath(); ctx.fill();
+  });
+  [[-142, '#5fb04a'], [148, '#7a2a1c']].forEach(([dx, col]) => { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(cx + dx, cy + 20, 34, 14, 0, 0, 7); ctx.fill(); ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(cx + dx, cy + 18, 26, 9, 0, 0, 7); ctx.fill(); });
+  ctx.fillStyle = '#6cc070'; [[x + 80, y + 150, .6], [x + w - 100, y + 140, -.4], [x + 120, y + h - 70, -.8], [x + w - 90, y + h - 110, .9]].forEach(([lx, ly, r]) => { ctx.beginPath(); ctx.ellipse(lx, ly, 26, 11, r, 0, 7); ctx.fill(); });
+  ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.ellipse(x + w - 170, y + h - 60, 30, 8, .5, 0, 7); ctx.fill();
+  text(ctx, 'SAFFRON & SAGE', cx, y + 76, `600 30px ${FH}`, pal[2], 'center');
+  ctx.fillStyle = pal[1]; rr(ctx, cx - 40, y + 94, 80, 4, 2); ctx.fill();
+  ctx.fillStyle = 'rgba(244,239,228,.95)'; rr(ctx, x + w - 112, y + 26, 84, 42, 21); ctx.fill();
+  text(ctx, '3D', x + w - 70, y + 55, `800 22px ${FH}`, pal[0], 'center');
+}
 function artBrowser(ctx, x, y, w, h, pal) { artCube(ctx, x, y, w, h, pal); }
-const ARTS = { cube: artCube, shoe: artShoe, bowl: artBowl, heart: artHeart, browser: artBrowser };
+const ARTS = { cube: artCube, shoe: artShoe, bowl: artBowl, heart: artHeart, burger: artBurger, paw: artPaw, menu: artMenu, browser: artBrowser };
 
 function projR(p, i) {
   const [c, ctx] = mk(); paper(ctx, 'R');
