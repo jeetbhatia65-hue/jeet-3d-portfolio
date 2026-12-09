@@ -1,9 +1,9 @@
 import * as THREE from './vendor/three.module.js';
 import { PROJECTS, CONFIG, waLink } from './data.js?v=6';
 import { buildTextures } from './textures.js?v=6';
-import { Book } from './book.js';
-import { createMascot } from './mascot.js';
-import { createProps } from './props.js';
+import { Book } from './book.js?v=6';
+import { createMascot } from './mascot.js?v=6';
+import { createProps } from './props.js?v=6';
 import { initUI } from './ui.js?v=6';
 
 const $ = (s) => document.querySelector(s);
@@ -22,7 +22,8 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
     document.body.classList.add('no-webgl'); hideLoader(); return;
   }
   const small = Math.min(innerWidth, innerHeight) < 700;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 1.6 : 1.75));
+  let pr = Math.min(devicePixelRatio || 1, small ? 1.6 : 1.5);   // lowered further below if frames get slow
+  renderer.setPixelRatio(pr);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -34,12 +35,12 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
   const scene = new THREE.Scene();
   const bgc = document.createElement('canvas'); bgc.width = 2; bgc.height = 256;
   const bx = bgc.getContext('2d'), bg = bx.createLinearGradient(0, 0, 0, 256);
-  bg.addColorStop(0, '#6fbfff'); bg.addColorStop(.5, '#a9dcff'); bg.addColorStop(1, '#eaf7ff');
+  bg.addColorStop(0, '#4a97ff'); bg.addColorStop(.5, '#9ccfff'); bg.addColorStop(1, '#e8f4ff');
   bx.fillStyle = bg; bx.fillRect(0, 0, 2, 256);
   const bgt = new THREE.CanvasTexture(bgc); bgt.colorSpace = THREE.SRGBColorSpace; scene.background = bgt;
 
-  scene.add(new THREE.HemisphereLight(0xeaf6ff, 0xfff0d8, 1.6));
-  const sun = new THREE.DirectionalLight(0xfff6e6, 2.3); sun.position.set(7, 14, 8);
+  scene.add(new THREE.HemisphereLight(0xeef6ff, 0xd9e8ff, 1.6));
+  const sun = new THREE.DirectionalLight(0xf5f9ff, 2.3); sun.position.set(7, 14, 8);
   sun.castShadow = true; sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 10, bottom: -10, near: 1, far: 40 });
   sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; sun.shadow.radius = 4;
@@ -146,8 +147,8 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
   }
 
   /* ---------- pointer / picking ---------- */
-  const ptr = new THREE.Vector2(0, 0), ray = new THREE.Raycaster();
-  let overCanvas = false, hit = null, bookHover = 0, bookHoverT = 0, down = null;
+  const ptr = new THREE.Vector2(0, 0), pS = new THREE.Vector2(0, 0), ray = new THREE.Raycaster();
+  let overCanvas = false, hit = null, bookHover = 0, bookHoverT = 0, down = null, needPick = false, hoverKey = null, ringEl = null;
   function pickAt() {
     ray.setFromCamera(ptr, camera);
     book.group.updateMatrixWorld(true);
@@ -161,16 +162,21 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
   }
   function setHover(h) {
     hit = h;
+    const key = h ? (h.type === 'prop' ? h.obj : h.type) : null;
+    if (key === hoverKey) return;                         // nothing changed: no DOM or material work
+    hoverKey = key;
     props.pick.forEach((o) => (o.userData.hover.target = h && h.obj === o ? 1 : 0));
     mascot.setHover(h && h.type === 'mascot');
     bookHoverT = h && h.type === 'page' ? 1 : 0;
-    const ring = document.querySelector('.cursor-ring'); if (ring) ring.classList.toggle('hover', !!h);
-    canvas.style.cursor = '';
+    ringEl = ringEl || document.querySelector('.cursor-ring'); if (ringEl) ringEl.classList.toggle('hover', !!h);
+    canvas.style.cursor = h ? 'pointer' : '';
   }
+  // pointer moves only record the position; the 3D hit-test runs at most once per frame in the loop
   addEventListener('pointermove', (e) => {
     ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     overCanvas = e.target === canvas;
-    if (e.pointerType !== 'touch') setHover(overCanvas ? pickAt() : null);
+    if (e.pointerType === 'touch') return;
+    if (overCanvas) needPick = true; else if (hoverKey !== null) setHover(null);
   }, { passive: true });
   canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
   canvas.addEventListener('pointerup', (e) => {
@@ -195,9 +201,9 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
   ui.onPrevNext((d) => { const i = clamp(ui.panelIndex + d, -1, P); scrollTo({ top: i < 0 ? S.projects.top : projY(i), behavior: 'smooth' }); });
 
   /* ---------- bubble ---------- */
-  const bubble = $('#bubble'); let bubbleText = '', bubbleHide = 0; const v3 = new THREE.Vector3();
+  const bubble = $('#bubble'); let bubbleText = '', bubbleHide = 0, bubbleVis = false, bSize = null, uiBlock = false, uiTick = 0; const v3 = new THREE.Vector3();
   function say(text) {
-    if (text === bubbleText) return; bubbleText = text; bubble.firstElementChild.textContent = text; bubble.classList.add('show');
+    if (text === bubbleText) return; bubbleText = text; bubble.firstElementChild.textContent = text; bubble.classList.add('show'); bubbleVis = true; bSize = null; uiTick = 0;
     if (window.gsap) gsap.fromTo(bubble.firstElementChild, { scale: .5, transformOrigin: '50% 130%' }, { scale: 1, duration: .55, ease: 'back.out(2.4)' });
     bubbleHide = 5.5;
   }
@@ -216,14 +222,14 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
   /* ---------- resize ---------- */
   function resize() {
     renderer.setSize(innerWidth, innerHeight, false);
-    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); measure();
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); measure(); bSize = null;
   }
   addEventListener('resize', resize); resize();
   addEventListener('load', measure);
   new ResizeObserver(measure).observe(document.body);
 
   /* ---------- loop ---------- */
-  const prog = new Array(N).fill(0); let last = performance.now(), t = 0, frames = 0, activeName = '', lastProj = -2, heroT = 2.2, heroMsg = 0;
+  const prog = new Array(N).fill(0); let last = performance.now(), t = 0, frames = 0, activeName = '', lastProj = -2, heroT = 2.2, heroMsg = 0, perfAcc = 0, perfN = 0;
   function frame(now) {
     requestAnimationFrame(frame);
     const rdt = Math.min(1, (now - last) / 1000), dt = Math.min(.05, rdt); last = now; t += dt;
@@ -232,7 +238,8 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
     poseState.cam.lerp(s.cam, k); poseState.look.lerp(s.look, k);
     poseState.sx += (s.sx - poseState.sx) * k; poseState.sy += (s.sy - poseState.sy) * k;
     poseState.m = poseState.m.map((v, i) => v + (s.m[i] - v) * k);
-    camera.position.copy(poseState.cam).add(v3.set(ptr.x * .45, ptr.y * .25, 0));
+    const kq = 1 - Math.exp(-dt * 9); pS.x += (ptr.x - pS.x) * kq; pS.y += (ptr.y - pS.y) * kq;   // smoothed mouse parallax
+    camera.position.copy(poseState.cam).add(v3.set(pS.x * .38, pS.y * .22, 0));
     camera.lookAt(poseState.look);
     camera.setViewOffset(innerWidth, innerHeight, -poseState.sx * innerWidth, -poseState.sy * innerHeight, innerWidth, innerHeight);
 
@@ -245,7 +252,7 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
     mascot.group.rotation.y = poseState.m[2]; mascot.group.scale.setScalar(poseState.m[3]);
     mascot.update(dt, t, ptr);
     props.update(dt, t);
-    if (frames % 4 === 0 && overCanvas && !down) setHover(pickAt());
+    if (overCanvas && !down && (needPick || frames % 6 === 0)) { needPick = false; setHover(pickAt()); }
 
     // panel + bubble text
     let sum = 0; for (const p of prog) sum += p;
@@ -261,13 +268,26 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
     else { heroT = 0; heroMsg = 0; }
 
     bubbleHide -= dt;
-    mascot.headWorld(v3).project(camera);
-    const sx = (v3.x * .5 + .5) * innerWidth, sy = (-v3.y * .5 + .5) * innerHeight;
-    const mobile = innerWidth / innerHeight < .95, bubbleOk = !mobile || activeName === 'hero' || inProj;
-    const bw = bubble.offsetWidth, bh = bubble.offsetHeight;
-    const vis = bubbleOk && v3.z < 1 && sx > 70 && sx < innerWidth - 70 && sy > 90 && bubbleHide > 0 && !hitsUI(sx - bw / 2, sy - 8 - bh, sx + bw / 2, sy - 8);
-    bubble.style.transform = `translate(${sx}px,${sy - 8}px) translate(-50%,-100%)`;
-    bubble.classList.toggle('show', vis);
+    if (bubbleHide > 0) {
+      mascot.headWorld(v3).project(camera);
+      const sx = (v3.x * .5 + .5) * innerWidth, sy = (-v3.y * .5 + .5) * innerHeight;
+      const mobile = innerWidth / innerHeight < .95, bubbleOk = !mobile || activeName === 'hero' || inProj;
+      if (!bSize) bSize = [bubble.offsetWidth, bubble.offsetHeight];   // measured once per message, not every frame
+      const [bw, bh] = bSize;
+      if (uiTick-- <= 0) { uiTick = 3; uiBlock = hitsUI(sx - bw / 2, sy - 8 - bh, sx + bw / 2, sy - 8); }
+      const vis = bubbleOk && v3.z < 1 && sx > 70 && sx < innerWidth - 70 && sy > 90 && !uiBlock;
+      bubble.style.transform = `translate(${sx}px,${sy - 8}px) translate(-50%,-100%)`;
+      if (vis !== bubbleVis) { bubbleVis = vis; bubble.classList.toggle('show', vis); }
+    } else if (bubbleVis) { bubbleVis = false; bubble.classList.remove('show'); }
+
+    // keep motion smooth on slower computers: if frames take too long, render at a lower resolution
+    if (t > 3) {
+      perfAcc += Math.min(rdt, .1); perfN++;
+      if (perfAcc > 1.5) {
+        const avg = perfAcc / perfN; perfAcc = 0; perfN = 0;
+        if (avg > 1 / 45 && pr > 1) { pr = Math.max(1, Math.round((pr - .25) * 100) / 100); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); }
+      }
+    }
 
     if (++frames === 3) { hideLoader(); }
     renderer.render(scene, camera);

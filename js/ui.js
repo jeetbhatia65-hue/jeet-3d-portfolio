@@ -107,15 +107,33 @@ export function initUI() {
 
   if (fine) {
     document.body.classList.add('has-cursor');
-    // cursor + bubble trail
-    const ring = $('.cursor-ring'), dot = $('.cursor-dot'); let mx = innerWidth / 2, my = innerHeight / 2, rx = mx, ry = my, lastT = 0;
+    // cursor: the real pointer stays visible, so it is never slow; a light ring glides around it
+    const ring = $('.cursor-ring'); let mx = -100, my = -100, rx = mx, ry = my, seen = false, running = false, lastF = 0;
+    function step(now) {
+      const dt = lastF ? Math.min(.1, (now - lastF) / 1000) : .016; lastF = now;
+      const k = 1 - Math.exp(-dt * 38);                       // ~25 ms catch-up at any frame rate
+      rx += (mx - rx) * k; ry += (my - ry) * k;
+      if (Math.abs(mx - rx) < .3 && Math.abs(my - ry) < .3) { rx = mx; ry = my; }
+      ring.style.transform = `translate3d(${rx}px,${ry}px,0)`;
+      if (rx !== mx || ry !== my) requestAnimationFrame(step); else { running = false; lastF = 0; }
+    }
+    // bubble trail: a small pool of reused dots, one every ~40px of movement
+    const pool = Array.from({ length: 10 }, () => { const t = document.createElement('i'); t.className = 'trail'; document.body.append(t); return t; });
+    let pi = 0, lx = 0, ly = 0, lastT = 0;
     addEventListener('pointermove', (e) => {
-      mx = e.clientX; my = e.clientY; dot.style.transform = `translate(${mx}px,${my}px)`;
+      if (e.pointerType === 'touch') return;
+      mx = e.clientX; my = e.clientY;
+      if (!seen) { seen = true; rx = mx; ry = my; }
+      if (!running) { running = true; requestAnimationFrame(step); }
       const now = performance.now();
-      if (now - lastT > 55) { lastT = now; const t = document.createElement('i'); t.className = 'trail'; const s = 6 + Math.random() * 10; t.style.cssText = `width:${s}px;height:${s}px;left:${mx - s / 2}px;top:${my - s / 2}px`; document.body.append(t);
-        t.animate([{ transform: 'translate(0,0) scale(1)', opacity: .9 }, { transform: `translate(${(Math.random() - .5) * 26}px,${-30 - Math.random() * 30}px) scale(.3)`, opacity: 0 }], { duration: 750, easing: 'ease-out' }).onfinish = () => t.remove(); }
+      if (now - lastT > 70 && Math.hypot(mx - lx, my - ly) > 42) {
+        lastT = now; lx = mx; ly = my;
+        const t = pool[pi++ % pool.length], s = 5 + Math.random() * 7;
+        t.getAnimations().forEach((a) => a.cancel());
+        t.style.cssText = `width:${s}px;height:${s}px;left:${mx - s / 2}px;top:${my - s / 2}px`;
+        t.animate([{ transform: 'translate(0,0) scale(1)', opacity: .8 }, { transform: `translate(${(Math.random() - .5) * 18}px,${-18 - Math.random() * 18}px) scale(.3)`, opacity: 0 }], { duration: 520, easing: 'ease-out' });
+      }
     }, { passive: true });
-    (function loop() { rx += (mx - rx) * .2; ry += (my - ry) * .2; ring.style.transform = `translate(${rx}px,${ry}px)`; requestAnimationFrame(loop); })();
     document.addEventListener('pointerover', (e) => { if (e.target.closest('a,button,input,textarea,.tilt,.stat,.chips span,.w')) ring.classList.add('hover'); });
     document.addEventListener('pointerout', (e) => { if (e.target.closest('a,button,input,textarea,.tilt,.stat,.chips span,.w')) ring.classList.remove('hover'); });
     document.addEventListener('pointerdown', () => ring.classList.add('down'));
@@ -123,12 +141,12 @@ export function initUI() {
 
     // magnetic buttons
     $$('.magnetic').forEach((b) => {
-      b.addEventListener('pointermove', (e) => { const r = b.getBoundingClientRect(); const x = (e.clientX - r.left - r.width / 2) * .28, y = (e.clientY - r.top - r.height / 2) * .38; b.style.transform = `translate(${x}px,${y - 4}px) scale(1.05)`; });
-      b.addEventListener('pointerleave', () => { b.style.transform = ''; });
+      b.addEventListener('pointermove', (e) => { const r = b.getBoundingClientRect(); const x = (e.clientX - r.left - r.width / 2) * .22, y = (e.clientY - r.top - r.height / 2) * .3; b.style.transition = 'transform .12s ease-out,box-shadow .35s,background .3s'; b.style.transform = `translate(${x}px,${y - 4}px) scale(1.05)`; });
+      b.addEventListener('pointerleave', () => { b.style.transition = ''; b.style.transform = ''; });
     });
     // tilt cards
     $$('.tilt').forEach((c) => {
-      c.addEventListener('pointermove', (e) => { const r = c.getBoundingClientRect(); const px = (e.clientX - r.left) / r.width - .5, py = (e.clientY - r.top) / r.height - .5; c.style.transition = 'box-shadow .4s,background .3s'; c.style.transform = `perspective(800px) rotateY(${px * 12}deg) rotateX(${-py * 12}deg) translateY(-8px) scale(1.02)`; });
+      c.addEventListener('pointermove', (e) => { const r = c.getBoundingClientRect(); const px = (e.clientX - r.left) / r.width - .5, py = (e.clientY - r.top) / r.height - .5; c.style.transition = 'transform .12s ease-out,box-shadow .4s,background .3s'; c.style.transform = `perspective(800px) rotateY(${px * 12}deg) rotateX(${-py * 12}deg) translateY(-8px) scale(1.02)`; });
       c.addEventListener('pointerleave', () => { c.style.transition = 'box-shadow .4s,background .3s,transform .6s cubic-bezier(.22,1.4,.36,1),opacity .8s'; c.style.transform = ''; });
     });
   }

@@ -5,7 +5,7 @@ const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness:
 
 function heartTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
-  const x = c.getContext('2d'); x.fillStyle = '#ff6fa3';
+  const x = c.getContext('2d'); x.fillStyle = '#3d7bff';
   x.beginPath(); x.moveTo(64, 112); x.bezierCurveTo(8, 70, 18, 14, 64, 40); x.bezierCurveTo(110, 14, 120, 70, 64, 112); x.fill();
   x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.ellipse(44, 44, 10, 6, -.6, 0, 7); x.fill();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
@@ -18,9 +18,9 @@ export function createMascot() {
   const blue = std(0x5bb8ff, { roughness: .32 });
   const white = std(0xf4fbff, { roughness: .5 });
   const face = std(0xeaf7ff, { roughness: .35 });
-  const navy = std(0x1e3a5f, { roughness: .25 });
-  const yellow = std(0xffd23f, { emissive: 0xffb300, emissiveIntensity: .35 });
-  const pink = std(0xff9fc2, { transparent: true, opacity: .9 });
+  const navy = std(0x0d2a57, { roughness: .25 });
+  const yellow = std(0x7fe3ff, { emissive: 0x22c4ff, emissiveIntensity: .45 });
+  const pink = std(0xa9bcff, { transparent: true, opacity: .9 });
 
   const S = (r, w = 36, h = 28) => new THREE.SphereGeometry(r, w, h);
   const mesh = (g, m, parent, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };

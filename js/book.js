@@ -14,8 +14,8 @@ export class Book {
     this.hover = 0;
     this.leaves = [];
 
-    const blue = new THREE.MeshStandardMaterial({ color: 0x4aa7ff, roughness: .45 });
-    const pageEdge = new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: .9 });
+    const blue = new THREE.MeshStandardMaterial({ color: 0x2f7bff, roughness: .45 });
+    const pageEdge = new THREE.MeshStandardMaterial({ color: 0xf6faff, roughness: .9 });
 
     // right half (cover + page block + static last page)
     this.rCover = new THREE.Mesh(new THREE.BoxGeometry(BW + .14, COVER_H, BD + .14), blue);
@@ -37,7 +37,7 @@ export class Book {
 
     // spine
     const sg = new THREE.BoxGeometry(.12, 1, BD + .14); sg.translate(0, .5, 0);
-    this.spine = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: 0x3d95f0, roughness: .4 }));
+    this.spine = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: 0x1c49c9, roughness: .4 }));
     this.spine.position.set(-.05, 0, 0); this.spine.castShadow = true;
 
     this.group.add(this.rCover, this.rBlock, this.base, this.lG, this.spine);

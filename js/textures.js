@@ -5,7 +5,9 @@ import { PROJECTS, CONFIG } from './data.js?v=6';
 const PW = 768, PH = 1024;
 const FH = '"Poppins","Trebuchet MS","Segoe UI",Arial,sans-serif';
 const FB = '"Nunito","Segoe UI",Arial,sans-serif';
-const NAVY = '#1e3a5f', SKY = '#7cc4ff';
+const NAVY = '#0d2a57', SKY = '#6cb8ff', ROYAL = '#2f63e8', AQUA = '#5fd3ff';
+// a different blue for every project page
+const BLUES = ['#2f7bff', '#1c49c9', '#22b8ff', '#4f6bff', '#0e8fe0', '#3d8bff', '#6a9cff'];
 
 const RS = Math.min(innerWidth, innerHeight) < 700 ? 0.75 : 1;   // lighter page textures on phones
 function mk() {
@@ -54,9 +56,9 @@ function bot(ctx, cx, cy, s) {
   ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
   // antenna
   ctx.strokeStyle = '#3d95f0'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, -78); ctx.lineTo(0, -108); ctx.stroke();
-  ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(0, -114, 12, 0, 7); ctx.fill();
+  ctx.fillStyle = AQUA; ctx.beginPath(); ctx.arc(0, -114, 12, 0, 7); ctx.fill();
   // ears
-  ctx.fillStyle = '#ffd23f'; rr(ctx, -92, -14, 16, 40, 8); ctx.fill(); rr(ctx, 76, -14, 16, 40, 8); ctx.fill();
+  ctx.fillStyle = AQUA; rr(ctx, -92, -14, 16, 40, 8); ctx.fill(); rr(ctx, 76, -14, 16, 40, 8); ctx.fill();
   // body + head
   ctx.fillStyle = '#5bb8ff'; ctx.beginPath(); ctx.ellipse(0, 100, 62, 66, 0, 0, 7); ctx.fill();
   ctx.fillStyle = '#f4fbff'; ctx.beginPath(); ctx.ellipse(0, 108, 38, 42, 0, 0, 7); ctx.fill();
@@ -83,7 +85,7 @@ function tex(c) {
 function cover() {
   const [c, ctx] = mk();
   const g = ctx.createLinearGradient(0, 0, PW, PH);
-  g.addColorStop(0, '#5db8ff'); g.addColorStop(.55, '#8fd0ff'); g.addColorStop(1, '#cdeaff');
+  g.addColorStop(0, '#2f7bff'); g.addColorStop(.55, '#7cc0ff'); g.addColorStop(1, '#cde8ff');
   ctx.fillStyle = g; ctx.fillRect(0, 0, PW, PH);
   // glossy shine
   const sh = ctx.createLinearGradient(0, 0, PW, 0);
@@ -98,13 +100,13 @@ function cover() {
   // logo mark
   ctx.save(); ctx.translate(PW / 2 + 14, 230);
   rr(ctx, -70, -70, 140, 140, 38); ctx.fillStyle = '#fff'; ctx.fill();
-  ctx.fillStyle = '#3d95f0'; ctx.beginPath(); ctx.moveTo(0, -46); ctx.lineTo(40, -23); ctx.lineTo(40, 23); ctx.lineTo(0, 46); ctx.lineTo(-40, 23); ctx.lineTo(-40, -23); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#1c49c9'; ctx.beginPath(); ctx.moveTo(0, -46); ctx.lineTo(40, -23); ctx.lineTo(40, 23); ctx.lineTo(0, 46); ctx.lineTo(-40, 23); ctx.lineTo(-40, -23); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#7cc4ff'; ctx.beginPath(); ctx.moveTo(0, -46); ctx.lineTo(40, -23); ctx.lineTo(0, 0); ctx.lineTo(-40, -23); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.font = `800 54px ${FH}`; ctx.textAlign = 'center'; ctx.fillText('J', 0, 40);
   ctx.restore();
   text(ctx, "JEET'S", PW / 2 + 14, 430, `800 96px ${FH}`, '#ffffff', 'center');
   text(ctx, '3D PORTFOLIO', PW / 2 + 14, 520, `800 64px ${FH}`, NAVY, 'center');
-  text(ctx, 'Websites you can feel', PW / 2 + 14, 580, `700 34px ${FB}`, 'rgba(30,58,95,.85)', 'center');
+  text(ctx, 'Websites you can feel', PW / 2 + 14, 580, `700 34px ${FB}`, 'rgba(13,42,87,.85)', 'center');
   bot(ctx, PW / 2 + 14, 790, 1.15);
   return tex(c);
 }
@@ -118,7 +120,7 @@ function aboutL() {
   let x = 70;
   ['Three.js', 'GSAP', 'WebGL'].forEach(s => { x += chip(ctx, s, x, y, '#d9f0ff', NAVY); });
   y += 70; x = 70;
-  ['Vercel', 'Cloudflare', 'SEO'].forEach(s => { x += chip(ctx, s, x, y, '#fff1b8', NAVY); });
+  ['Vercel', 'Cloudflare', 'SEO'].forEach(s => { x += chip(ctx, s, x, y, '#dff3ff', NAVY); });
   bot(ctx, 520, 800, .95);
   pageNo(ctx, 1, 'L');
   return tex(c);
@@ -141,7 +143,7 @@ function aboutR() {
     text(ctx, String(3 + i * 2).padStart(2, '0'), PW - 70, y, `800 ${fs - 4}px ${FH}`, NAVY, 'right');
     y += lh;
   });
-  text(ctx, '→', 80, y, `800 ${fs}px ${FH}`, '#ff8a3d');
+  text(ctx, '→', 80, y, `800 ${fs}px ${FH}`, ROYAL);
   text(ctx, "Let's talk", 150, y, `700 ${fs}px ${FB}`, NAVY);
   text(ctx, String(3 + PROJECTS.length * 2).padStart(2, '0'), PW - 70, y, `800 ${fs - 4}px ${FH}`, NAVY, 'right');
   wrap(ctx, 'Keep scrolling and the pages turn by themselves.', 80, PH - 150, 560, 40, `600 28px ${FB}`, '#5b7ea3');
@@ -151,8 +153,8 @@ function aboutR() {
 
 function projL(p, i) {
   const [c, ctx] = mk(); paper(ctx, 'L');
-  text(ctx, String(i + 1).padStart(2, '0'), 64, 250, `800 210px ${FH}`, p.palette[1] + 'cc');
-  text(ctx, p.kind.toUpperCase(), 70, 330, `800 26px ${FH}`, '#ff8a3d');
+  text(ctx, String(i + 1).padStart(2, '0'), 64, 250, `800 210px ${FH}`, BLUES[i % BLUES.length] + 'cc');
+  text(ctx, p.kind.toUpperCase(), 70, 330, `800 26px ${FH}`, ROYAL);
   let y = wrap(ctx, p.title, 70, 410, 590, 66, `800 58px ${FH}`, NAVY);
   y = wrap(ctx, p.blurb, 70, y + 20, 590, 42, `600 31px ${FB}`, '#35557a');
   y += 24; let x = 70;
@@ -182,7 +184,7 @@ function artCube(ctx, x, y, w, h, pal) {
   };
   iso(x + w * .5, y + h * .5, 120, '#bff3ff', '#5fc3ff', '#2f7bff');
   iso(x + w * .22, y + h * .72, 52, '#fff', '#cfe6ff', '#9fc8ff');
-  iso(x + w * .8, y + h * .3, 44, '#ffe9a6', '#ffd23f', '#f2b705');
+  iso(x + w * .8, y + h * .3, 44, '#d4f6ff', '#7ee8ff', '#38c4ee');
   ctx.fillStyle = 'rgba(255,255,255,.9)'; rr(ctx, x + 36, y + 36, 190, 18, 9); ctx.fill(); rr(ctx, x + 36, y + 66, 130, 14, 7); ctx.globalAlpha = .6; ctx.fill(); ctx.globalAlpha = 1;
 }
 function artShoe(ctx, x, y, w, h, pal) {
@@ -348,20 +350,20 @@ const ARTS = { cube: artCube, shoe: artShoe, bowl: artBowl, heart: artHeart, com
 
 function projR(p, i) {
   const [c, ctx] = mk(); paper(ctx, 'R');
-  const g = ctx.createLinearGradient(0, 0, 0, PH); g.addColorStop(0, p.palette[1] + '40'); g.addColorStop(1, '#ffffff00');
+  const g = ctx.createLinearGradient(0, 0, 0, PH); g.addColorStop(0, BLUES[i % BLUES.length] + '30'); g.addColorStop(1, '#ffffff00');
   ctx.fillStyle = g; ctx.fillRect(0, 0, PW, PH);
-  text(ctx, 'LIVE PROJECT ' + String(i + 1).padStart(2, '0'), 90, 118, `800 26px ${FH}`, '#ff8a3d');
+  text(ctx, 'LIVE PROJECT ' + String(i + 1).padStart(2, '0'), 90, 118, `800 26px ${FH}`, ROYAL);
   // live badge
-  rr(ctx, PW - 220, 82, 140, 50, 25); ctx.fillStyle = '#e6fbe9'; ctx.fill();
-  ctx.fillStyle = '#25c15a'; ctx.beginPath(); ctx.arc(PW - 190, 107, 8, 0, 7); ctx.fill();
-  text(ctx, 'LIVE', PW - 170, 116, `800 24px ${FH}`, '#1c8f43');
+  rr(ctx, PW - 220, 82, 140, 50, 25); ctx.fillStyle = '#e1efff'; ctx.fill();
+  ctx.fillStyle = '#1e8fff'; ctx.beginPath(); ctx.arc(PW - 190, 107, 8, 0, 7); ctx.fill();
+  text(ctx, 'LIVE', PW - 170, 116, `800 24px ${FH}`, '#1656c9');
   // browser window
   const bx = 70, by = 170, bw = PW - 140, bh = 640;
   ctx.shadowColor = 'rgba(30,70,120,.28)'; ctx.shadowBlur = 36; ctx.shadowOffsetY = 14;
   rr(ctx, bx, by, bw, bh, 28); ctx.fillStyle = '#fff'; ctx.fill();
   ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
   ctx.fillStyle = '#eef6ff'; ctx.save(); rr(ctx, bx, by, bw, 64, 28); ctx.clip(); ctx.fillRect(bx, by, bw, 64); ctx.restore();
-  ['#ff6b6b', '#ffd23f', '#3ddc84'].forEach((col, k) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(bx + 36 + k * 28, by + 32, 8, 0, 7); ctx.fill(); });
+  ['#a9d0ff', '#5fa8ff', '#2f7bff'].forEach((col, k) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(bx + 36 + k * 28, by + 32, 8, 0, 7); ctx.fill(); });
   rr(ctx, bx + 130, by + 16, bw - 160, 34, 17); ctx.fillStyle = '#fff'; ctx.fill();
   let host = p.url.replace(/^https?:\/\//, '').replace(/\/$/, ''); if (host.length > 30) host = host.slice(0, 29) + '…';
   text(ctx, host, bx + 150, by + 40, `700 20px ${FB}`, '#5b7ea3');
@@ -370,7 +372,7 @@ function projR(p, i) {
   ctx.restore();
   // caption
   text(ctx, p.title, PW / 2, 880, `800 38px ${FH}`, NAVY, 'center');
-  rr(ctx, PW / 2 - 150, 912, 300, 54, 27); ctx.fillStyle = '#ffd23f'; ctx.fill();
+  rr(ctx, PW / 2 - 150, 912, 300, 54, 27); ctx.fillStyle = AQUA; ctx.fill();
   text(ctx, 'Click to visit', PW / 2, 948, `800 26px ${FB}`, NAVY, 'center');
   pageNo(ctx, 4 + i * 2, 'R');
   return tex(c);
@@ -380,7 +382,7 @@ function ctaL() {
   const [c, ctx] = mk(); paper(ctx, 'L');
   text(ctx, 'Your', 70, 220, `800 120px ${FH}`, SKY);
   text(ctx, 'project', 70, 340, `800 120px ${FH}`, NAVY);
-  text(ctx, 'next?', 70, 460, `800 120px ${FH}`, '#ff8a3d');
+  text(ctx, 'next?', 70, 460, `800 120px ${FH}`, ROYAL);
   wrap(ctx, 'A new 3D website, a store, a launch page. Tell me the idea and I will make it feel alive.', 70, 540, 580, 46, `600 34px ${FB}`, '#35557a');
   bot(ctx, 500, 830, 1.0);
   pageNo(ctx, 3 + PROJECTS.length * 2 - 1, 'L');
@@ -395,7 +397,7 @@ function chatIcon(ctx, cx, cy, s, bg) {
 }
 function ctaR() {
   const [c, ctx] = mk(); paper(ctx, 'R');
-  const g = ctx.createLinearGradient(0, 0, PW, PH); g.addColorStop(0, '#7cc4ff'); g.addColorStop(1, '#cdeaff');
+  const g = ctx.createLinearGradient(0, 0, PW, PH); g.addColorStop(0, '#4f9dff'); g.addColorStop(1, '#c8e6ff');
   ctx.fillStyle = g; rr(ctx, 70, 90, PW - 140, PH - 180, 44); ctx.fill();
   cloud(ctx, 120, 860, 1.2, .9); cloud(ctx, 420, 900, 1, .8);
   text(ctx, "Let's build", PW / 2, 330, `800 84px ${FH}`, '#fff', 'center');
@@ -407,11 +409,11 @@ function ctaR() {
     chatIcon(ctx, PW / 2 - 165, 630, 2.5, WA);
     text(ctx, 'Chat on WhatsApp', PW / 2 + 32, 644, `800 36px ${FB}`, '#fff', 'center');
     text(ctx, CONFIG.whatsappDisplay, PW / 2, 752, `800 44px ${FH}`, NAVY, 'center');
-    text(ctx, CONFIG.email, PW / 2, 800, `700 24px ${FB}`, 'rgba(30,58,95,.75)', 'center');
+    text(ctx, CONFIG.email, PW / 2, 800, `700 24px ${FB}`, 'rgba(13,42,87,.75)', 'center');
   } else {
-    rr(ctx, PW / 2 - 190, 600, 380, 84, 42); ctx.fillStyle = '#ffd23f'; ctx.fill();
+    rr(ctx, PW / 2 - 190, 600, 380, 84, 42); ctx.fillStyle = AQUA; ctx.fill();
     text(ctx, 'Get in touch', PW / 2, 655, `800 38px ${FB}`, NAVY, 'center');
-    text(ctx, CONFIG.email, PW / 2, 740, `700 26px ${FB}`, 'rgba(30,58,95,.85)', 'center');
+    text(ctx, CONFIG.email, PW / 2, 740, `700 26px ${FB}`, 'rgba(13,42,87,.85)', 'center');
   }
   pageNo(ctx, 3 + PROJECTS.length * 2, 'R');
   return tex(c);

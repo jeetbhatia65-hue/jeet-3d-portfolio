@@ -27,9 +27,9 @@ export function createProps() {
 
   /* ---- desk ---- */
   const wood = canvasTex(512, 512, (x, w, h) => {
-    x.fillStyle = '#f5dfbd'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#5e90d8'; x.fillRect(0, 0, w, h);
     for (let i = 0; i < 70; i++) {
-      x.strokeStyle = `rgba(190,140,90,${.05 + Math.random() * .12})`; x.lineWidth = 1 + Math.random() * 2.2;
+      x.strokeStyle = `rgba(14,48,120,${.06 + Math.random() * .14})`; x.lineWidth = 1 + Math.random() * 2.2;
       const y = Math.random() * h; x.beginPath(); x.moveTo(0, y);
       for (let px = 0; px <= w; px += 64) x.lineTo(px, y + Math.sin(px * .03 + i) * 5); x.stroke();
     }
@@ -48,8 +48,8 @@ export function createProps() {
   const prof = [[0, .1], [.34, .1], [.42, .2], [.52, .85], [.55, .9], [.5, .9], [.46, .85], [.38, .25], [0, .22]].map(([x, y]) => new THREE.Vector2(x, y));
   const cup = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), std(0xffffff, { roughness: .25, side: THREE.DoubleSide })); cup.position.y = .08; cup.castShadow = true; coffee.add(cup);
   const stripe = new THREE.Mesh(new THREE.CylinderGeometry(.535, .5, .16, 40, 1, true), std(0x7cc4ff, { side: THREE.DoubleSide })); stripe.position.y = .52; coffee.add(stripe);
-  const liquid = new THREE.Mesh(new THREE.CircleGeometry(.47, 32), std(0x6b3f23, { roughness: .2 })); liquid.rotation.x = -Math.PI / 2; liquid.position.y = .86; coffee.add(liquid);
-  const foam = new THREE.Mesh(new THREE.CircleGeometry(.24, 24), std(0xf1d3a8)); foam.rotation.x = -Math.PI / 2; foam.position.y = .865; coffee.add(foam);
+  const liquid = new THREE.Mesh(new THREE.CircleGeometry(.47, 32), std(0x2c5cb8, { roughness: .2 })); liquid.rotation.x = -Math.PI / 2; liquid.position.y = .86; coffee.add(liquid);
+  const foam = new THREE.Mesh(new THREE.CircleGeometry(.24, 24), std(0xd8eaff)); foam.rotation.x = -Math.PI / 2; foam.position.y = .865; coffee.add(foam);
   const hnd = new THREE.Mesh(new THREE.TorusGeometry(.2, .055, 12, 24), std(0xffffff, { roughness: .25 })); hnd.position.set(.58, .55, 0); hnd.castShadow = true; coffee.add(hnd);
   const steamTex = canvasTex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 2, 32, 32, 30); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
   const steam = [];
@@ -71,11 +71,11 @@ export function createProps() {
 
   /* ---- plant ---- */
   const plant = new THREE.Group();
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(.62, .46, .8, 32), std(0x8fd0ff, { roughness: .45 })); pot.position.y = .4; pot.castShadow = true; plant.add(pot);
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(.62, .46, .8, 32), std(0x2f6fe0, { roughness: .45 })); pot.position.y = .4; pot.castShadow = true; plant.add(pot);
   const rim = new THREE.Mesh(new THREE.CylinderGeometry(.68, .64, .16, 32), std(0xffffff, { roughness: .4 })); rim.position.y = .82; rim.castShadow = true; plant.add(rim);
-  const soil = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, .05, 24), std(0x6b4a2f)); soil.position.y = .88; plant.add(soil);
+  const soil = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, .05, 24), std(0x1b3366)); soil.position.y = .88; plant.add(soil);
   const leaves = [];
-  const greens = [0x5fd38d, 0x4cc47c, 0x7be0a0];
+  const greens = [0x3cc8ea, 0x1fa9dc, 0x74ddf6];   // teal-blue leaves
   for (let i = 0; i < 11; i++) {
     const piv = new THREE.Group(); piv.position.y = .88; piv.rotation.y = i * 2.4;
     const lf = new THREE.Mesh(S(1, 20, 14), std(greens[i % 3], { roughness: .5 })); lf.scale.set(.2, .78 + (i % 3) * .14, .06); lf.position.set(0, .8, 0); lf.castShadow = true;
@@ -92,10 +92,10 @@ export function createProps() {
   /* ---- notebook ---- */
   const nb = new THREE.Group();
   const nbTex = canvasTex(256, 340, (x, w, hh) => {
-    x.fillStyle = '#fff6c8'; x.fillRect(0, 0, w, hh);
+    x.fillStyle = '#f2f8ff'; x.fillRect(0, 0, w, hh);
     x.fillStyle = '#7cc4ff'; for (let y = 60; y < hh; y += 34) x.fillRect(20, y, w - 40, 3);
-    x.fillStyle = '#1e3a5f'; x.font = '800 38px Poppins, Trebuchet MS, sans-serif'; x.fillText('IDEAS', 26, 46);
-    x.fillStyle = '#ff8a3d'; x.beginPath(); x.arc(205, 30, 11, 0, 7); x.fill();
+    x.fillStyle = '#0d2a57'; x.font = '800 38px Poppins, Trebuchet MS, sans-serif'; x.fillText('IDEAS', 26, 46);
+    x.fillStyle = '#3355ff'; x.beginPath(); x.arc(205, 30, 11, 0, 7); x.fill();
   });
   const nbBody = new THREE.Mesh(new THREE.BoxGeometry(2.0, .22, 2.6), [std(0xffffff), std(0xffffff), std(0xffffff, { map: nbTex }), std(0xffffff), std(0xfffaf0), std(0xfffaf0)]);
   nbBody.position.y = .11; nbBody.castShadow = nbBody.receiveShadow = true; nb.add(nbBody);
@@ -106,8 +106,8 @@ export function createProps() {
 
   /* ---- sticky notes ---- */
   const notes = [];
-  [[0xffe27a, 'Ship it!', -.2, 0], [0xff9fc2, 'More 3D', .25, 1], [0x9ff0c8, 'Smile :)', -.05, 2]].forEach(([col, label, rot, i]) => {
-    const tx = canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#' + col.toString(16).padStart(6, '0'); x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(0,0,0,.07)'; x.fillRect(0, 0, w, 18); x.fillStyle = '#1e3a5f'; x.font = '800 28px Poppins, Trebuchet MS, sans-serif'; x.textAlign = 'center'; x.fillText(label, 64, 78); });
+  [[0xbfe1ff, 'Ship it!', -.2, 0], [0xc6d0ff, 'More 3D', .25, 1], [0x9fe8ff, 'Smile :)', -.05, 2]].forEach(([col, label, rot, i]) => {
+    const tx = canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#' + col.toString(16).padStart(6, '0'); x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(0,0,0,.07)'; x.fillRect(0, 0, w, 18); x.fillStyle = '#0d2a57'; x.font = '800 28px Poppins, Trebuchet MS, sans-serif'; x.textAlign = 'center'; x.fillText(label, 64, 78); });
     const n = new THREE.Mesh(new THREE.BoxGeometry(1.05, .03, 1.05), [std(col), std(col), std(0xffffff, { map: tx }), std(col), std(col), std(col)]);
     n.castShadow = n.receiveShadow = true;
     const g = new THREE.Group(); g.add(n); n.position.y = .03 + i * .035;
@@ -121,7 +121,7 @@ export function createProps() {
 
   /* ---- pencil ---- */
   const pencil = new THREE.Group();
-  const pb = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 1.9, 6), std(0xffd23f, { roughness: .4 })); pb.rotation.z = Math.PI / 2; pb.castShadow = true; pencil.add(pb);
+  const pb = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 1.9, 6), std(0x2f6fe4, { roughness: .4 })); pb.rotation.z = Math.PI / 2; pb.castShadow = true; pencil.add(pb);
   const pt = new THREE.Mesh(new THREE.ConeGeometry(.09, .3, 6), std(0xf2d2a9)); pt.rotation.z = Math.PI / 2; pt.position.x = 1.1; pencil.add(pt);
   const pl = new THREE.Mesh(new THREE.ConeGeometry(.03, .1, 6), std(0x1e3a5f)); pl.rotation.z = Math.PI / 2; pl.position.x = 1.3; pencil.add(pl);
   const pe = new THREE.Mesh(new THREE.CylinderGeometry(.095, .095, .2, 12), std(0xff9fc2)); pe.rotation.z = Math.PI / 2; pe.position.x = -1.05; pencil.add(pe);
@@ -136,8 +136,8 @@ export function createProps() {
   const lid = new THREE.Group(); lid.position.set(0, .15, -1.0); lap.add(lid);
   const scr = canvasTex(512, 340, (x, w, h) => {
     const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#eaf6ff'); g.addColorStop(1, '#bfe3ff'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    x.fillStyle = '#fff'; x.fillRect(0, 0, w, 34); ['#ff6b6b', '#ffd23f', '#3ddc84'].forEach((c, i) => { x.fillStyle = c; x.beginPath(); x.arc(20 + i * 20, 17, 6, 0, 7); x.fill(); });
-    const cols = ['#3d95f0', '#ff8a3d', '#25c15a', '#a56cff'];
+    x.fillStyle = '#fff'; x.fillRect(0, 0, w, 34); ['#a9d0ff', '#5fa8ff', '#2f7bff'].forEach((c, i) => { x.fillStyle = c; x.beginPath(); x.arc(20 + i * 20, 17, 6, 0, 7); x.fill(); });
+    const cols = ['#3d95f0', '#1c49c9', '#22b8ff', '#6f7dff'];
     for (let i = 0; i < 9; i++) { x.fillStyle = cols[i % 4]; x.globalAlpha = .85; x.fillRect(34 + (i % 3) * 18, 60 + i * 26, 60 + ((i * 53) % 150), 11); }
     x.globalAlpha = 1; x.fillStyle = '#fff'; x.beginPath(); x.moveTo(380, 120); x.lineTo(440, 150); x.lineTo(440, 220); x.lineTo(380, 250); x.lineTo(320, 220); x.lineTo(320, 150); x.closePath(); x.fill();
     x.fillStyle = '#7cc4ff'; x.beginPath(); x.moveTo(380, 120); x.lineTo(440, 150); x.lineTo(380, 180); x.lineTo(320, 150); x.closePath(); x.fill();
