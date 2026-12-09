@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three.module.js';
-import { PROJECTS, CONFIG, waLink } from './data.js?v=6';
-import { buildTextures } from './textures.js?v=6';
-import { Book } from './book.js?v=6';
-import { createMascot } from './mascot.js?v=6';
-import { createProps } from './props.js?v=6';
-import { initUI } from './ui.js?v=6';
+import { PROJECTS, CONFIG, waLink } from './data.js?v=7';
+import { buildTextures } from './textures.js?v=7';
+import { Book } from './book.js?v=7';
+import { createMascot } from './mascot.js?v=7';
+import { createProps } from './props.js?v=7';
+import { initUI } from './ui.js?v=7';
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -220,11 +220,16 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
   }
 
   /* ---------- resize ---------- */
-  function resize() {
+  // The canvas is resized inside the animation frame, right before it is drawn: resizing it between
+  // frames clears it, which showed as a flash (on phones every time the address bar slid in or out).
+  let sizeDirty = false;
+  function applySize() {
+    sizeDirty = false;
     renderer.setSize(innerWidth, innerHeight, false);
-    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); measure(); bSize = null;
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   }
-  addEventListener('resize', resize); resize();
+  function resize() { sizeDirty = true; measure(); bSize = null; }
+  addEventListener('resize', resize); applySize(); measure();
   addEventListener('load', measure);
   new ResizeObserver(measure).observe(document.body);
 
@@ -233,6 +238,7 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
   function frame(now) {
     requestAnimationFrame(frame);
     const rdt = Math.min(1, (now - last) / 1000), dt = Math.min(.05, rdt); last = now; t += dt;
+    if (sizeDirty) applySize();
     const y = scrollY, s = sample(y), k = poseState.first ? 1 : 1 - Math.exp(-dt * 4.2);
     poseState.first = false;
     poseState.cam.lerp(s.cam, k); poseState.look.lerp(s.look, k);

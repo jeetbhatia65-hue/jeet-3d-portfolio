@@ -68,6 +68,12 @@ export class Book {
       this.group.add(fm, bm);
       this.leaves.push({ geo, fm, bm });
     }
+    // Flat, invisible hit area over the top right-hand page. Hover and clicks test this, not the page
+    // itself, so a page that lifts when hovered can't slide out from under the mouse and flap up and down.
+    this.hit = new THREE.Mesh(new THREE.PlaneGeometry(BW, BD), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    this.hit.rotation.x = -Math.PI / 2;
+    this.hit.userData.bookPage = 'leaf';
+    this.group.add(this.hit);
     this.update(this.progress, 0);
   }
 
@@ -93,11 +99,12 @@ export class Book {
 
     const cur = this.cur;
     this.hoverLeaf = (cur < N && progress[cur] < .02) ? cur : -1;
+    this.hit.position.set(BW / 2, COVER_H + rH + (N - Math.min(cur, N - 1)) * T + .002, 0);
     for (let k = 0; k < N; k++) {
       const p = progress[k], e = ease(p);
       const peek = (k === this.hoverLeaf) ? hover : 0;
-      const theta = Math.PI * e + peek * .34;
-      const curl = 1.05 * Math.sin(Math.PI * e) + peek * 1.0;
+      const theta = Math.PI * e + peek * .14;                 // a gentle corner lift when hovered
+      const curl = 1.05 * Math.sin(Math.PI * e) + peek * .5;
       const yR = COVER_H + rH + (N - k) * T, yL = COVER_H + lH + (k + 1) * T;
       const yh = lerp(yR, yL, e);
       this._shape(this.leaves[k], theta, curl, yh);
@@ -125,7 +132,7 @@ export class Book {
   pickables() {
     const out = [];
     if (this.cur >= this.N) out.push(this.base);
-    if (this.hoverLeaf >= 0) out.push(this.leaves[this.hoverLeaf].fm);
+    if (this.hoverLeaf >= 0) out.push(this.hit);
     return out;
   }
 }

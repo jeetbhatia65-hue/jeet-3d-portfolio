@@ -1,6 +1,6 @@
 // Draws every page of the 3D book onto canvases (no image files needed).
 import * as THREE from './vendor/three.module.js';
-import { PROJECTS, CONFIG } from './data.js?v=6';
+import { PROJECTS, CONFIG } from './data.js?v=7';
 
 const PW = 768, PH = 1024;
 const FH = '"Poppins","Trebuchet MS","Segoe UI",Arial,sans-serif';
