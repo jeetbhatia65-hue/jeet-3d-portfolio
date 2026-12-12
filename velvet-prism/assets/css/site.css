@@ -10,6 +10,7 @@
   color-scheme: light;
 }
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 90px; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 400 18px/1.6 var(--font-body); overflow-x: clip; }
 img { max-width: 100%; height: auto; display: block; }
@@ -67,12 +68,14 @@ p, ul, ol { margin: 0 0 1.1em; }
 .signup h2 { font-size: 26px; margin: 0; }
 .signup fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .signup legend, .signup .label { font-size: 15px; font-weight: 600; margin-bottom: 8px; padding: 0; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; position: relative; }
 .chips input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .chips label { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 13px; border: 1.5px solid var(--line); border-radius: 999px; font-size: 15px; cursor: pointer; background: var(--surface); }
 .chips input:checked + label { border-color: var(--red); background: var(--red-tint); color: var(--red-ink); font-weight: 600; }
 .chips input:focus-visible + label { outline: 3px solid var(--red); outline-offset: 2px; }
-.signup select { font: inherit; font-size: 16px; color: var(--text); min-height: 46px; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); width: 100%; }
+.signup select, .signup input[type="email"] { font: inherit; font-size: 16px; color: var(--text); min-height: 46px; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); width: 100%; }
+.signup input[type="email"]:focus { border-color: var(--red); outline: 2px solid var(--red-tint); }
+.signup .label { display: block; }
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; }
 .check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--red); flex: none; }
 .signup .btn { width: 100%; min-height: 52px; font-size: 17px; }

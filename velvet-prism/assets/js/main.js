@@ -1,4 +1,4 @@
-// Velvet Prism v2 – menu, 18+ notice, sign-up hand-off to the partner, click-token pass-through, 3D story.
+// Velvet Prism v3 – menu, 18+ notice, member-aware header, sign-up start form, click-token pass-through, 3D story.
 const root = document.documentElement;
 const store = {
   get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
@@ -30,36 +30,49 @@ if (bar && store.get('vp-age') !== 'ok') {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !bar.hidden) close(); });
 }
 
-/* HilltopAds click token: kept in links only, never stored */
+/* HilltopAds click token: carried in links and into the sign-up form, never stored in the browser */
 const params = new URLSearchParams(location.search);
 const keep = {};
 ['ctoken', 'zone', 'geo'].forEach((k) => { const v = params.get(k); if (v && /^[A-Za-z0-9_-]{1,128}$/.test(v)) keep[k] = v; });
-const withToken = (href, sub) => {
-  const u = new URL(href, location.href);
-  if (keep.ctoken && /^https?:/.test(href)) u.searchParams.set(sub || 'sub1', keep.ctoken);
-  return u.toString();
-};
 if (Object.keys(keep).length) {
   document.querySelectorAll('a[href^="/"]').forEach((a) => {
     const u = new URL(a.getAttribute('href'), location.origin);
     Object.entries(keep).forEach(([k, v]) => u.searchParams.set(k, v));
     a.setAttribute('href', u.pathname + u.search + u.hash);
   });
-  document.querySelectorAll('a.cta-partner[href^="http"]').forEach((a) => { a.href = withToken(a.href, a.dataset.subid); });
 }
 
-/* sign-up forms: the goal picks the partner offer; selections go only into the partner link */
+/* header: logged-in members get a link to their area instead of "Sign up" */
+const cta = document.querySelector('.cta-account');
+if (cta && location.protocol !== 'file:') {
+  fetch('/app/status.php', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+    .then((r) => (r.ok && (r.headers.get('content-type') || '').includes('json') ? r.json() : null))
+    .then((s) => {
+      if (!s || !s.in) return;
+      cta.textContent = cta.dataset.member;
+      cta.setAttribute('href', cta.dataset.memberHref);
+      const login = document.querySelector('.site-header .login');
+      if (login) login.hidden = true;
+    })
+    .catch(() => {});
+}
+
+/* sign-up start forms: hand the click token to the registration page; in a static preview, explain instead */
 document.querySelectorAll('form.signup').forEach((f) => {
   f.addEventListener('submit', (e) => {
-    const d = f.dataset, fd = new FormData(f);
-    const base = (fd.get('goal') === 'casual' && d.casual) ? d.casual : d.serious;
-    e.preventDefault();
-    // no partner link yet: open "How it works" without sending the selections anywhere
-    if (!base) { location.href = new URL(f.getAttribute('action'), location.href).toString(); return; }
-    const u = new URL(withToken(base, d.subid));
-    const map = d.prefill ? JSON.parse(d.prefill) : {};
-    Object.entries(map).forEach(([field, param]) => { if (fd.get(field)) u.searchParams.set(param, fd.get(field)); });
-    location.href = u.toString();
+    if (f.dataset.preview !== undefined) {
+      e.preventDefault();
+      let note = f.querySelector('.preview-note');
+      if (!note) { note = document.createElement('p'); note.className = 'note wide preview-note'; note.setAttribute('role', 'status'); f.appendChild(note); }
+      note.textContent = f.dataset.preview;
+      return;
+    }
+    Object.entries(keep).forEach(([k, v]) => {
+      if (k === 'geo' || f.querySelector(`input[name="${k}"]`)) return;
+      const i = document.createElement('input');
+      i.type = 'hidden'; i.name = k; i.value = v;
+      f.appendChild(i);
+    });
   });
 });
 
