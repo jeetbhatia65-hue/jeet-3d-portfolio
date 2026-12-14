@@ -1,5 +1,6 @@
 // Page UI: cursor, magnetic buttons, tilt cards, reveals, counters, nav, form, project panel.
-import { CONFIG, PROJECTS, waLink } from './data.js?v=7';
+import { CONFIG, PROJECTS, waLink } from './data.js?v=8';
+import { bindVideoButtons } from './video.js?v=8';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -153,6 +154,7 @@ export function initUI() {
 
   // project panel
   const panel = $('#proj-panel'), dots = $('#pp-dots');
+  bindVideoButtons(document);
   PROJECTS.forEach((p, i) => { const b = document.createElement('button'); b.setAttribute('aria-label', 'Project ' + (i + 1) + ': ' + p.title); b.dataset.i = i; dots.append(b); });
   let cur = -2;
   function setPanel(i) {
@@ -161,7 +163,7 @@ export function initUI() {
       const P = PROJECTS.length; const visit = $('#pp-visit'), vt = $('#pp-visit-t');
       if (i < 0) {
         $('#pp-kind').textContent = 'My 3D projects'; $('#pp-num').textContent = '★'; $('#pp-title').textContent = 'Flip through the book';
-        $('#pp-blurb').textContent = 'Keep scrolling and the pages turn. Hover a page to peek, click it to visit the live website.';
+        $('#pp-blurb').textContent = 'Keep scrolling and the pages turn. Click a page to watch its video tour, or visit the live website.';
         $('#pp-tags').innerHTML = ''; visit.href = '#projects'; visit.removeAttribute('target'); vt.textContent = 'Scroll to start';
       } else if (i >= P) {
         $('#pp-kind').textContent = 'What\'s next?'; $('#pp-num').textContent = '♥'; $('#pp-title').textContent = 'Your project next?';
@@ -174,6 +176,12 @@ export function initUI() {
         $('#pp-kind').textContent = p.kind; $('#pp-num').textContent = String(i + 1).padStart(2, '0'); $('#pp-title').textContent = p.title; $('#pp-blurb').textContent = p.blurb;
         $('#pp-tags').innerHTML = p.tags.map(t => `<span>${t}</span>`).join(''); visit.href = p.url; visit.target = '_blank'; vt.textContent = 'Visit live site';
       }
+      const pv = $('#pp-video'), pr = i >= 0 && i < P ? PROJECTS[i] : null;
+      if (pr && pr.reel) {
+        pv.hidden = false; pv.dataset.video = String(i);
+        $('#pp-video-img').style.backgroundImage = `url("${pr.poster}")`;
+        $('#pp-video-len').textContent = `${pr.secs} sec · see the website in action`;
+      } else pv.hidden = true;
       $$('button', dots).forEach((b, k) => b.classList.toggle('on', k === i));
       panel.classList.remove('swap');
     }, 200);

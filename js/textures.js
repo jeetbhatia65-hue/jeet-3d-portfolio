@@ -1,6 +1,6 @@
 // Draws every page of the 3D book onto canvases (no image files needed).
 import * as THREE from './vendor/three.module.js';
-import { PROJECTS, CONFIG } from './data.js?v=7';
+import { PROJECTS, CONFIG } from './data.js?v=8';
 
 const PW = 768, PH = 1024;
 const FH = '"Poppins","Trebuchet MS","Segoe UI",Arial,sans-serif';
@@ -130,6 +130,11 @@ function aboutR() {
   const [c, ctx] = mk(); paper(ctx, 'R');
   text(ctx, 'Contents', 80, 180, `800 80px ${FH}`, NAVY);
   ctx.fillStyle = SKY; rr(ctx, 80, 206, 150, 10, 5); ctx.fill();
+  if (PROJECTS.some((p) => p.reel)) {                   // legend: the play mark means "has a video tour"
+    rr(ctx, PW - 262, 138, 192, 50, 25); ctx.fillStyle = '#e1efff'; ctx.fill();
+    playIcon(ctx, PW - 236, 163, 15, ROYAL, '#fff');
+    text(ctx, 'video tour', PW - 212, 172, `800 24px ${FB}`, '#1656c9');
+  }
   // the list shrinks to fit as projects are added
   const lh = Math.min(78, Math.floor((PH - 540) / (PROJECTS.length + 1))), fs = lh >= 72 ? 34 : lh >= 58 ? 30 : 26;
   let y = 320;
@@ -139,6 +144,7 @@ function aboutR() {
     let t = p.title; while (ctx.measureText(t).width > 400) t = t.slice(0, -2);
     if (t !== p.title) t += '…';
     text(ctx, t, 150, y, `700 ${fs}px ${FB}`, NAVY);
+    if (p.reel) { ctx.font = `700 ${fs}px ${FB}`; playIcon(ctx, 150 + ctx.measureText(t).width + 24, y - fs * .34, fs * .42, ROYAL, '#fff'); }
     ctx.fillStyle = 'rgba(30,58,95,.25)'; for (let dx = 0; dx < 3; dx++) { ctx.beginPath(); ctx.arc(590 + dx * 14, y - 6, 2.5, 0, 7); ctx.fill(); }
     text(ctx, String(3 + i * 2).padStart(2, '0'), PW - 70, y, `800 ${fs - 4}px ${FH}`, NAVY, 'right');
     y += lh;
@@ -149,6 +155,22 @@ function aboutR() {
   wrap(ctx, 'Keep scrolling and the pages turn by themselves.', 80, PH - 150, 560, 40, `600 28px ${FB}`, '#5b7ea3');
   pageNo(ctx, 2, 'R');
   return tex(c);
+}
+
+function playIcon(ctx, cx, cy, r, disc = '#fff', tri = ROYAL) {
+  ctx.fillStyle = disc; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+  ctx.fillStyle = tri; ctx.beginPath(); ctx.moveTo(cx - r * .32, cy - r * .44); ctx.lineTo(cx + r * .5, cy); ctx.lineTo(cx - r * .32, cy + r * .44); ctx.closePath(); ctx.fill();
+}
+function videoBadge(ctx, cx, cy, secs) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(cx, cy, 92, 0, 7); ctx.fill();
+  ctx.shadowColor = 'rgba(8,30,80,.4)'; ctx.shadowBlur = 34; ctx.shadowOffsetY = 10;
+  playIcon(ctx, cx, cy, 70);
+  ctx.restore();
+  const label = `VIDEO TOUR · ${secs} SEC`; ctx.font = `800 22px ${FH}`;
+  const w = ctx.measureText(label).width + 44;
+  rr(ctx, cx - w / 2, cy + 112, w, 46, 23); ctx.fillStyle = NAVY; ctx.fill();
+  text(ctx, label, cx, cy + 143, `800 22px ${FH}`, '#fff', 'center');
 }
 
 function projL(p, i) {
@@ -166,7 +188,7 @@ function projL(p, i) {
   });
   // "click" hint
   rr(ctx, 70, PH - 160, 330, 70, 35); ctx.fillStyle = NAVY; ctx.fill();
-  text(ctx, 'Click the page', 112, PH - 114, `700 28px ${FB}`, '#fff');
+  text(ctx, p.reel ? 'Watch the video' : 'Click the page', 112, PH - 114, `700 28px ${FB}`, '#fff');
   ctx.strokeStyle = '#7cc4ff'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath(); ctx.moveTo(335, PH - 125); ctx.lineTo(368, PH - 125); ctx.moveTo(356, PH - 138); ctx.lineTo(369, PH - 125); ctx.lineTo(356, PH - 112); ctx.stroke();
   pageNo(ctx, 3 + i * 2, 'L');
@@ -369,11 +391,14 @@ function projR(p, i) {
   text(ctx, host, bx + 150, by + 40, `700 20px ${FB}`, '#5b7ea3');
   ctx.save(); rr(ctx, bx + 14, by + 74, bw - 28, bh - 88, 18); ctx.clip();
   (ARTS[p.art] || artCube)(ctx, bx + 14, by + 74, bw - 28, bh - 88, p.palette);
+  if (p.reel) { ctx.fillStyle = 'rgba(8,30,80,.18)'; ctx.fillRect(bx + 14, by + 74, bw - 28, bh - 88); }
   ctx.restore();
+  if (p.reel) videoBadge(ctx, PW / 2, by + 74 + (bh - 88) / 2 - 40, p.secs);
   // caption
   text(ctx, p.title, PW / 2, 880, `800 38px ${FH}`, NAVY, 'center');
   rr(ctx, PW / 2 - 150, 912, 300, 54, 27); ctx.fillStyle = AQUA; ctx.fill();
-  text(ctx, 'Click to visit', PW / 2, 948, `800 26px ${FB}`, NAVY, 'center');
+  if (p.reel) { playIcon(ctx, PW / 2 - 102, 939, 15, NAVY, '#fff'); text(ctx, 'Click to watch', PW / 2 + 16, 948, `800 26px ${FB}`, NAVY, 'center'); }
+  else text(ctx, 'Click to visit', PW / 2, 948, `800 26px ${FB}`, NAVY, 'center');
   pageNo(ctx, 4 + i * 2, 'R');
   return tex(c);
 }

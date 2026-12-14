@@ -1,10 +1,11 @@
 import * as THREE from './vendor/three.module.js';
-import { PROJECTS, CONFIG, waLink } from './data.js?v=7';
-import { buildTextures } from './textures.js?v=7';
-import { Book } from './book.js?v=7';
-import { createMascot } from './mascot.js?v=7';
-import { createProps } from './props.js?v=7';
-import { initUI } from './ui.js?v=7';
+import { PROJECTS, CONFIG, waLink } from './data.js?v=8';
+import { buildTextures } from './textures.js?v=8';
+import { Book } from './book.js?v=8';
+import { createMascot } from './mascot.js?v=8';
+import { createProps } from './props.js?v=8';
+import { initUI } from './ui.js?v=8';
+import { openVideo, onVideoToggle } from './video.js?v=8';
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -71,6 +72,7 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
   };
   const HERO_SAY = [POSES.hero.say, "Scroll down, I'll open the book!"];
   const PROJ_SAY = ['Click the page to visit!', 'Fancy a look? Click it!', 'Ooh, this one is fun!', "It's live! Give it a click!"];
+  const REEL_SAY = ['Click the page for a video tour!', 'This one has a video. Click it!', 'Watch it in action: click the page!'];
   const poseState = { cam: new THREE.Vector3(), look: new THREE.Vector3(), sx: 0, sy: 0, m: [0, 0, 0, 1], first: true };
 
   const S = {}; // section offsets
@@ -178,10 +180,10 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
     if (e.pointerType === 'touch') return;
     if (overCanvas) needPick = true; else if (hoverKey !== null) setHover(null);
   }, { passive: true });
-  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: e.timeStamp }; });
   canvas.addEventListener('pointerup', (e) => {
-    if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t; down = null;
-    if (moved > 8 || dt > 600) return;
+    if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = e.timeStamp - down.t; down = null;   // event times, so a busy frame can't swallow a click
+    if (moved > 8 || dt > 900) return;
     ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     const h = pickAt(); if (!h) return;
     if (h.type === 'mascot') { mascot.jump(); return; }
@@ -192,7 +194,7 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
       if (cur === 0) { go('about'); return; }
       const s = cur - 1;
       if (s === 0) { scrollTo({ top: projY(0), behavior: 'smooth' }); return; }
-      if (s >= 1 && s <= P) openLink(PROJECTS[s - 1].url);
+      if (s >= 1 && s <= P) { if (!openVideo(s - 1)) openLink(PROJECTS[s - 1].url); }
     }
   });
   function go(id) { scrollTo({ top: S[id].top, behavior: 'smooth' }); }
@@ -235,8 +237,12 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
 
   /* ---------- loop ---------- */
   const prog = new Array(N).fill(0); let last = performance.now(), t = 0, frames = 0, activeName = '', lastProj = -2, heroT = 2.2, heroMsg = 0, perfAcc = 0, perfN = 0;
+  // while a video plays, the 3D scene stops drawing so the video stays smooth
+  let videoPlaying = false;
+  onVideoToggle((on) => { videoPlaying = on; });
   function frame(now) {
     requestAnimationFrame(frame);
+    if (videoPlaying) { last = now; return; }
     const rdt = Math.min(1, (now - last) / 1000), dt = Math.min(.05, rdt); last = now; t += dt;
     if (sizeDirty) applySize();
     const y = scrollY, s = sample(y), k = poseState.first ? 1 : 1 - Math.exp(-dt * 4.2);
@@ -267,7 +273,7 @@ const hideLoader = () => setTimeout(() => loader.classList.add('done'), 350);
     if (inProj) {
       const pi = clamp(spread - 1, -1, P);
       ui.setPanel(pi);
-      if (pi !== lastProj) { lastProj = pi; say(pi < 0 ? POSES.proj.say : pi >= P ? 'Your project next?!' : PROJ_SAY[pi % PROJ_SAY.length]); }
+      if (pi !== lastProj) { lastProj = pi; say(pi < 0 ? POSES.proj.say : pi >= P ? 'Your project next?!' : PROJECTS[pi].reel ? REEL_SAY[pi % REEL_SAY.length] : PROJ_SAY[pi % PROJ_SAY.length]); }
     } else if (s.name !== activeName) { activeName = s.name; lastProj = -2; say(POSES[s.name].say); }
     // in the hero, the mascot alternates its hello with a nudge to scroll
     if (!inProj && s.name === 'hero' && y < innerHeight * .5) { heroT += rdt; if (heroT > 5.2) { heroT = 0; heroMsg ^= 1; say(HERO_SAY[heroMsg]); } }

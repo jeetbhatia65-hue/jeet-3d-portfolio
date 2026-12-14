@@ -14,10 +14,18 @@ ES modules need a web server (double-clicking index.html will not work).
 - `CONFIG`: email, company name, and WhatsApp — `whatsapp` (digits with country code; empty hides every WhatsApp button), `whatsappDisplay` (how the number is shown) and `whatsappMessage` (the ready-made chat text). WhatsApp uses the click-to-chat link `wa.me`.
 - `PROJECTS`: add a block per project (Vercel, Cloudflare, etc.). The book adds pages by itself.
   Fields: title, kind, blurb, url, tags, art (`cube|shoe|bowl|heart|community|burger|paw|menu|shop|browser`), palette.
+  Optional video tour: `reel`, `poster`, `secs` (for example `reels/singhs-burger.mp4`). A project with a reel gets a play button on its book page,
+  a "Watch the video tour" card in the side panel, and clicking its page opens the video. `CONFIG.showreel` (hero) and `CONFIG.tour` (About card) work the same way.
+
+## Video tours — `reels/`
+Web copies of the reels in `E:\Websites\Reels` (720×1280 H.264, fast start, about 3–5 MB each) plus a poster picture for each.
+To add one: `ffmpeg -i "My Reel.mp4" -vf scale=720:1280 -c:v libx264 -preset veryfast -crf 25 -maxrate 2000k -bufsize 4000k -c:a aac -b:a 112k -movflags +faststart reels/my-site.mp4`,
+save a frame as `reels/my-site.jpg`, then add `reel`, `poster` and `secs` to the project in `js/data.js`.
 
 ## Files
 - `index.html`, `css/style.css` — page, sections and hover animations
 - `js/main.js` — scene, camera, scroll story, picking
+- `js/video.js` — the pop-up video player for the reels
 - `js/book.js` — page-flip book · `js/textures.js` — every page drawn on canvas
 - `js/mascot.js` — robot mascot · `js/props.js` — desk, coffee, plant, laptop, notes, clouds
 - `js/vendor/` — Three.js and GSAP (local, no CDN needed)
