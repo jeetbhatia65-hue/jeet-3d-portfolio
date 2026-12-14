@@ -13,7 +13,7 @@ ES modules need a web server (double-clicking index.html will not work).
 ## Edit your content — `js/data.js`
 - `CONFIG`: email, company name, and WhatsApp — `whatsapp` (digits with country code; empty hides every WhatsApp button), `whatsappDisplay` (how the number is shown) and `whatsappMessage` (the ready-made chat text). WhatsApp uses the click-to-chat link `wa.me`.
 - `PROJECTS`: add a block per project (Vercel, Cloudflare, etc.). The book adds pages by itself.
-  Fields: title, kind, blurb, url, tags, art (`cube|shoe|bowl|heart|browser`), palette.
+  Fields: title, kind, blurb, url, tags, art (`cube|shoe|bowl|heart|community|burger|paw|menu|shop|browser`), palette.
 
 ## Files
 - `index.html`, `css/style.css` — page, sections and hover animations
@@ -21,6 +21,7 @@ ES modules need a web server (double-clicking index.html will not work).
 - `js/book.js` — page-flip book · `js/textures.js` — every page drawn on canvas
 - `js/mascot.js` — robot mascot · `js/props.js` — desk, coffee, plant, laptop, notes, clouds
 - `js/vendor/` — Three.js and GSAP (local, no CDN needed)
+- `munchi-mart/` — Munchi Mart, the walk-in 3D snack shop (its page in the book links here)
 
 ## Updating the live site
 - After changing CSS/JS, bump the `?v=` number on `css/style.css` and `js/main.js` in index.html (and on the `data.js`, `textures.js`, `ui.js` imports) so visitors get the new files straight away.

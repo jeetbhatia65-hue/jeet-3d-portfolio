@@ -18,7 +18,7 @@ export const CONFIG = {
 export const waLink = (text = CONFIG.whatsappMessage) =>
   `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;
 
-// art: 'cube' | 'shoe' | 'bowl' | 'heart' | 'community' | 'burger' | 'paw' | 'menu' | 'browser'  (the little picture drawn on the page)
+// art: 'cube' | 'shoe' | 'bowl' | 'heart' | 'community' | 'burger' | 'paw' | 'menu' | 'shop' | 'browser'  (the little picture drawn on the page)
 // palette: [dark, light, accent]
 export const PROJECTS = [
   {
@@ -83,5 +83,14 @@ export const PROJECTS = [
     tags: ['Three.js', '3D dishes', 'QR menu', 'GitHub Pages'],
     art: 'menu',
     palette: ['#1f1915', '#a8834a', '#f4efe4'],
+  },
+  {
+    title: 'Munchi Mart',
+    kind: 'Walk-in 3D snack shop',
+    blurb: 'A corner shop you can walk through in 3D: tap the floor arrows, spin any pack, fill a basket and pay a waving lucky cat. Shelves of chips, noodles, colas and ice cream.',
+    url: 'https://jeetbhatia65-hue.github.io/jeet-3d-portfolio/munchi-mart/',
+    tags: ['Three.js', 'GSAP', 'Walk-in 3D', 'GitHub Pages'],
+    art: 'shop',
+    palette: ['#a3231b', '#f7c548', '#fff4e2'],
   },
 ];

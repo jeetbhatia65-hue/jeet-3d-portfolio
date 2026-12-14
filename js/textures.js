@@ -1,6 +1,6 @@
 // Draws every page of the 3D book onto canvases (no image files needed).
 import * as THREE from './vendor/three.module.js';
-import { PROJECTS, CONFIG } from './data.js?v=5';
+import { PROJECTS, CONFIG } from './data.js?v=6';
 
 const PW = 768, PH = 1024;
 const FH = '"Poppins","Trebuchet MS","Segoe UI",Arial,sans-serif';
@@ -305,8 +305,46 @@ function artCommunity(ctx, x, y, w, h, pal) {
   ctx.fillStyle = 'rgba(255,255,255,.95)'; rr(ctx, x + 32, y + 30, 318, 42, 21); ctx.fill();
   text(ctx, 'CLUBS · TRAVEL · EVENTS', x + 52, y + 58, `800 19px ${FH}`, pal[0]);
 }
+function artShop(ctx, x, y, w, h, pal) {
+  const g = ctx.createLinearGradient(x, y, x, y + h); g.addColorStop(0, '#bfe6ff'); g.addColorStop(.62, '#fff4e2'); g.addColorStop(1, '#ffe2c2');
+  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  const L = x + 40, R = x + w - 40, W = R - L, top = y + h * .2, base = y + h * .84, t = 34;
+  // checkered floor in front of the shop
+  for (let i = 0; i * t < w; i++) for (let j = 0; j * t < y + h - base; j++) { ctx.fillStyle = (i + j) % 2 ? '#d7322a' : '#fff4e2'; ctx.fillRect(x + i * t, base + j * t, t, t); }
+  // shop front and sign
+  ctx.fillStyle = '#d7322a'; rr(ctx, L, top, W, base - top, 14); ctx.fill();
+  ctx.fillStyle = pal[1]; rr(ctx, L + 40, top + 18, W - 80, 62, 14); ctx.fill();
+  ctx.strokeStyle = '#fff4e2'; ctx.lineWidth = 4; rr(ctx, L + 48, top + 25, W - 96, 48, 10); ctx.stroke();
+  text(ctx, 'Munchi Mart', x + w / 2, top + 62, `800 34px ${FH}`, '#c62a1f', 'center');
+  // striped awning
+  const ay = top + 96, ah = 44, n = 10, sw = W / n;
+  for (let i = 0; i < n; i++) { ctx.fillStyle = i % 2 ? '#fff4e2' : '#e23b24'; ctx.fillRect(L + i * sw, ay, sw, ah); ctx.beginPath(); ctx.arc(L + i * sw + sw / 2, ay + ah, sw / 2, 0, Math.PI); ctx.fill(); }
+  // two windows full of snacks
+  const wy = ay + ah + 30, wh = base - wy - 16, ww = (W - 150) / 2, cols = ['#ff7a1a', '#3fa9e0', '#5aa832', '#d6246e', '#ffd23f', '#5b2a86', '#0f8b8d', '#e02d26'];
+  [L + 20, R - 20 - ww].forEach((wx, side) => {
+    ctx.fillStyle = '#fffaf0'; rr(ctx, wx, wy, ww, wh, 8); ctx.fill();
+    const rh = (wh - 30) / 3, cw = (ww - 24) / 7;
+    for (let r = 0; r < 3; r++) {
+      const sy = wy + 22 + r * rh;
+      for (let k = 0; k < 7; k++) { ctx.fillStyle = cols[(k + r * 3 + side * 2) % cols.length]; rr(ctx, wx + 12 + k * cw, sy, cw - 5, rh - 14, 3); ctx.fill(); }
+      ctx.fillStyle = '#c62a1f'; ctx.fillRect(wx + 6, sy + rh - 12, ww - 12, 5);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(wx + 14, wy + wh - 10); ctx.lineTo(wx + ww * .5, wy + 8); ctx.lineTo(wx + ww * .62, wy + 8); ctx.lineTo(wx + 30, wy + wh - 10); ctx.closePath(); ctx.fill();
+  });
+  // open door with the waving lucky cat
+  const dx = x + w / 2 - 50, cx = x + w / 2, cy = base - 62;
+  ctx.fillStyle = '#ffe9c4'; rr(ctx, dx, wy - 6, 100, base - wy + 6, 8); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx, cy + 26, 30, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(cx, cy - 14, 26, 0, 7); ctx.fill();
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + s * 24, cy - 24); ctx.lineTo(cx + s * 18, cy - 46); ctx.lineTo(cx + s * 6, cy - 34); ctx.closePath(); ctx.fill(); }
+  ctx.beginPath(); ctx.ellipse(cx + 31, cy - 6, 9, 20, -.3, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#25140f'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(cx + s * 9, cy - 14, 5, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
+  ctx.fillStyle = '#e23b24'; ctx.fillRect(cx - 18, cy + 4, 36, 6);
+  ctx.fillStyle = 'rgba(255,255,255,.95)'; rr(ctx, x + 32, y + 30, 238, 42, 21); ctx.fill();
+  text(ctx, 'WALK-IN 3D SHOP', x + 52, y + 58, `800 19px ${FH}`, pal[0]);
+}
 function artBrowser(ctx, x, y, w, h, pal) { artCube(ctx, x, y, w, h, pal); }
-const ARTS = { cube: artCube, shoe: artShoe, bowl: artBowl, heart: artHeart, community: artCommunity, burger: artBurger, paw: artPaw, menu: artMenu, browser: artBrowser };
+const ARTS = { cube: artCube, shoe: artShoe, bowl: artBowl, heart: artHeart, community: artCommunity, burger: artBurger, paw: artPaw, menu: artMenu, shop: artShop, browser: artBrowser };
 
 function projR(p, i) {
   const [c, ctx] = mk(); paper(ctx, 'R');

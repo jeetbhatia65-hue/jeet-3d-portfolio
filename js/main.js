@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three.module.js';
-import { PROJECTS, CONFIG, waLink } from './data.js?v=5';
-import { buildTextures } from './textures.js?v=5';
+import { PROJECTS, CONFIG, waLink } from './data.js?v=6';
+import { buildTextures } from './textures.js?v=6';
 import { Book } from './book.js';
 import { createMascot } from './mascot.js';
 import { createProps } from './props.js';
-import { initUI } from './ui.js?v=5';
+import { initUI } from './ui.js?v=6';
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
