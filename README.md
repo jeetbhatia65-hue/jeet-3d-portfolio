@@ -30,7 +30,6 @@ save a frame as `reels/my-site.jpg`, then add `reel`, `poster` and `secs` to the
 - `js/mascot.js` — robot mascot · `js/props.js` — desk, coffee, plant, laptop, notes, clouds
 - `js/vendor/` — Three.js and GSAP (local, no CDN needed)
 - `munchi-mart/` — Munchi Mart, the walk-in 3D snack shop (its page in the book links here)
-- `niveeta-pod-3d/` — Niveeta Ultra U-1 office pod, a 3D client sample. Built in a separate project; the file is scrambled and only runs at jeetbhatia65-hue.github.io, with a JEET 3D · SAMPLE ONLY watermark. Not linked from the book.
 
 ## Updating the live site
 - After changing CSS/JS, bump the `?v=` number on `css/style.css` and `js/main.js` in index.html (and on the `data.js`, `textures.js`, `ui.js` imports) so visitors get the new files straight away.
