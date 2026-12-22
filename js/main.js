@@ -1,11 +1,11 @@
 import * as THREE from './vendor/three.module.js';
-import { PROJECTS, CONFIG, waLink } from './data.js?v=8';
-import { buildTextures } from './textures.js?v=8';
-import { Book } from './book.js?v=8';
-import { createMascot } from './mascot.js?v=8';
-import { createProps } from './props.js?v=8';
-import { initUI } from './ui.js?v=8';
-import { openVideo, onVideoToggle } from './video.js?v=8';
+import { PROJECTS, CONFIG, waLink } from './data.js?v=9';
+import { buildTextures } from './textures.js?v=9';
+import { Book } from './book.js?v=9';
+import { createMascot } from './mascot.js?v=9';
+import { createProps } from './props.js?v=9';
+import { initUI } from './ui.js?v=9';
+import { openVideo, onVideoToggle } from './video.js?v=9';
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));

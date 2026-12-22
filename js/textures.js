@@ -1,6 +1,6 @@
 // Draws every page of the 3D book onto canvases (no image files needed).
 import * as THREE from './vendor/three.module.js';
-import { PROJECTS, CONFIG } from './data.js?v=8';
+import { PROJECTS, CONFIG, fmtLen } from './data.js?v=9';
 
 const PW = 768, PH = 1024;
 const FH = '"Poppins","Trebuchet MS","Segoe UI",Arial,sans-serif';
@@ -161,13 +161,13 @@ function playIcon(ctx, cx, cy, r, disc = '#fff', tri = ROYAL) {
   ctx.fillStyle = disc; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
   ctx.fillStyle = tri; ctx.beginPath(); ctx.moveTo(cx - r * .32, cy - r * .44); ctx.lineTo(cx + r * .5, cy); ctx.lineTo(cx - r * .32, cy + r * .44); ctx.closePath(); ctx.fill();
 }
-function videoBadge(ctx, cx, cy, secs) {
+function videoBadge(ctx, cx, cy, secs, kind = 'Video tour') {
   ctx.save();
   ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(cx, cy, 92, 0, 7); ctx.fill();
   ctx.shadowColor = 'rgba(8,30,80,.4)'; ctx.shadowBlur = 34; ctx.shadowOffsetY = 10;
   playIcon(ctx, cx, cy, 70);
   ctx.restore();
-  const label = `VIDEO TOUR · ${secs} SEC`; ctx.font = `800 22px ${FH}`;
+  const label = `${kind} · ${fmtLen(secs)}`.toUpperCase(); ctx.font = `800 22px ${FH}`;
   const w = ctx.measureText(label).width + 44;
   rr(ctx, cx - w / 2, cy + 112, w, 46, 23); ctx.fillStyle = NAVY; ctx.fill();
   text(ctx, label, cx, cy + 143, `800 22px ${FH}`, '#fff', 'center');
@@ -329,6 +329,46 @@ function artCommunity(ctx, x, y, w, h, pal) {
   ctx.fillStyle = 'rgba(255,255,255,.95)'; rr(ctx, x + 32, y + 30, 318, 42, 21); ctx.fill();
   text(ctx, 'CLUBS · TRAVEL · EVENTS', x + 52, y + 58, `800 19px ${FH}`, pal[0]);
 }
+function artPod(ctx, x, y, w, h, pal) {
+  // a room with the pod in it: light wall, warm floor, the brand navy fading in from the left
+  ctx.fillStyle = pal[2]; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#d9d3c9'; ctx.fillRect(x, y + h * .74, w, h * .26);
+  const g = ctx.createLinearGradient(x, 0, x + w * .62, 0); g.addColorStop(0, pal[0]); g.addColorStop(1, pal[0] + '00');
+  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = 'rgba(30,53,80,.5)'; ctx.lineWidth = 6;                    // glass-wall mullions
+  [.1, .24].forEach((f) => { ctx.beginPath(); ctx.moveTo(x + w * f, y); ctx.lineTo(x + w * f, y + h * .74); ctx.stroke(); });
+  const ph = h * .78, pw = ph / 2.1 * 1.05, px = x + w * .5 - pw * .36, py = y + h * .9 - ph, sd = pw * .32;
+  ctx.fillStyle = 'rgba(20,30,45,.22)'; ctx.beginPath(); ctx.ellipse(px + pw * .62, py + ph + 6, pw * .9, 16, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#dde2e8'; ctx.beginPath();                               // side panel in perspective
+  ctx.moveTo(px + pw, py); ctx.lineTo(px + pw + sd, py - sd * .32); ctx.lineTo(px + pw + sd, py + ph - sd * .32); ctx.lineTo(px + pw, py + ph); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#f2f4f7'; ctx.beginPath();                               // roof
+  ctx.moveTo(px, py); ctx.lineTo(px + sd, py - sd * .32); ctx.lineTo(px + pw + sd, py - sd * .32); ctx.lineTo(px + pw, py); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#f7f8fa'; rr(ctx, px, py, pw, ph, 8); ctx.fill();       // aluminium front frame
+  ctx.strokeStyle = '#c3cad3'; ctx.lineWidth = 3; ctx.stroke();
+  const gx = px + 14, gy = py + 22, gw = pw - 34, gh = ph - 48;             // glass door
+  ctx.fillStyle = '#b8c3cf'; ctx.fillRect(gx, gy, gw, gh);                  // felt back wall seen through it
+  ctx.fillStyle = 'rgba(214,234,248,.55)'; ctx.fillRect(gx, gy, gw, gh);
+  ctx.fillStyle = '#fafbfc'; ctx.fillRect(gx + gw * .18, gy + gh * .46, gw * .74, 10);   // fold-down desk
+  ctx.strokeStyle = '#2b2f36'; ctx.lineWidth = 3; ctx.beginPath();
+  ctx.moveTo(gx + gw * .3, gy + gh * .46 + 10); ctx.lineTo(gx + gw * .42, gy + gh * .56); ctx.moveTo(gx + gw * .78, gy + gh * .46 + 10); ctx.lineTo(gx + gw * .66, gy + gh * .56); ctx.stroke();
+  ctx.fillStyle = '#e9ecef'; ctx.fillRect(gx + gw * .62, gy + gh * .32, gw * .22, 12);  // sockets
+  ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.beginPath();                  // reflections on the glass
+  ctx.moveTo(gx + gw * .08, gy); ctx.lineTo(gx + gw * .3, gy); ctx.lineTo(gx + gw * .02, gy + gh * .42); ctx.lineTo(gx, gy + gh * .42); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(gx + gw * .42, gy); ctx.lineTo(gx + gw * .5, gy); ctx.lineTo(gx + gw * .18, gy + gh * .5); ctx.lineTo(gx + gw * .1, gy + gh * .5); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#c9d0d8'; ctx.lineWidth = 4; ctx.strokeRect(gx, gy, gw, gh);
+  text(ctx, 'INDIE', gx + gw / 2, gy + 44, `800 italic 26px ${FH}`, pal[1], 'center');
+  ctx.fillStyle = '#23272e'; rr(ctx, gx + 4, gy + gh * .5 - 4, 26, 8, 4); ctx.fill();   // handle
+  [.12, .5, .86].forEach((f) => { ctx.fillStyle = '#23272e'; ctx.fillRect(px + pw - 18, py + ph * f, 7, 26); });   // hinges
+  ctx.fillStyle = pal[1]; ctx.beginPath(); ctx.arc(px + pw * .5, py + 11, 5, 0, 7); ctx.fill();       // light
+  [[px + 16, 0], [px + pw - 16, 0], [px + pw + sd - 10, -sd * .32]].forEach(([cx, dy]) => {        // castors
+    ctx.fillStyle = '#2b2f36'; ctx.beginPath(); ctx.arc(cx, py + ph + 8 + dy, 8, 0, 7); ctx.fill();
+    ctx.fillStyle = pal[1]; ctx.fillRect(cx - 6, py + ph - 1 + dy, 12, 4);
+  });
+  ctx.fillStyle = 'rgba(255,255,255,.95)'; rr(ctx, x + 32, y + 30, 236, 42, 21); ctx.fill();
+  text(ctx, 'OFFICE POD · 3D', x + 52, y + 58, `800 20px ${FH}`, pal[0]);
+  rr(ctx, x + w - 92, y + 30, 60, 42, 21); ctx.fillStyle = pal[0]; ctx.fill();
+  text(ctx, 'AR', x + w - 62, y + 58, `800 20px ${FH}`, '#fff', 'center');
+}
 function artShop(ctx, x, y, w, h, pal) {
   const g = ctx.createLinearGradient(x, y, x, y + h); g.addColorStop(0, '#bfe6ff'); g.addColorStop(.62, '#fff4e2'); g.addColorStop(1, '#ffe2c2');
   ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
@@ -368,7 +408,7 @@ function artShop(ctx, x, y, w, h, pal) {
   text(ctx, 'WALK-IN 3D SHOP', x + 52, y + 58, `800 19px ${FH}`, pal[0]);
 }
 function artBrowser(ctx, x, y, w, h, pal) { artCube(ctx, x, y, w, h, pal); }
-const ARTS = { cube: artCube, shoe: artShoe, bowl: artBowl, heart: artHeart, community: artCommunity, burger: artBurger, paw: artPaw, menu: artMenu, shop: artShop, browser: artBrowser };
+const ARTS = { cube: artCube, shoe: artShoe, bowl: artBowl, heart: artHeart, community: artCommunity, burger: artBurger, paw: artPaw, menu: artMenu, pod: artPod, shop: artShop, browser: artBrowser };
 
 function projR(p, i) {
   const [c, ctx] = mk(); paper(ctx, 'R');
@@ -393,7 +433,7 @@ function projR(p, i) {
   (ARTS[p.art] || artCube)(ctx, bx + 14, by + 74, bw - 28, bh - 88, p.palette);
   if (p.reel) { ctx.fillStyle = 'rgba(8,30,80,.18)'; ctx.fillRect(bx + 14, by + 74, bw - 28, bh - 88); }
   ctx.restore();
-  if (p.reel) videoBadge(ctx, PW / 2, by + 74 + (bh - 88) / 2 - 40, p.secs);
+  if (p.reel) videoBadge(ctx, PW / 2, by + 74 + (bh - 88) / 2 - 40, p.secs, p.videoLabel);
   // caption
   text(ctx, p.title, PW / 2, 880, `800 38px ${FH}`, NAVY, 'center');
   rr(ctx, PW / 2 - 150, 912, 300, 54, 27); ctx.fillStyle = AQUA; ctx.fill();

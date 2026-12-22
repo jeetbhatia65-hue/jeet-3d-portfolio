@@ -13,8 +13,8 @@ ES modules need a web server (double-clicking index.html will not work).
 ## Edit your content — `js/data.js`
 - `CONFIG`: email, company name, and WhatsApp — `whatsapp` (digits with country code; empty hides every WhatsApp button), `whatsappDisplay` (how the number is shown) and `whatsappMessage` (the ready-made chat text). WhatsApp uses the click-to-chat link `wa.me`.
 - `PROJECTS`: add a block per project (Vercel, Cloudflare, etc.). The book adds pages by itself.
-  Fields: title, kind, blurb, url, tags, art (`cube|shoe|bowl|heart|community|burger|paw|menu|shop|browser`), palette.
-  Optional video tour: `reel`, `poster`, `secs` (for example `reels/singhs-burger.mp4`). A project with a reel gets a play button on its book page,
+  Fields: title, kind, blurb, url, tags, art (`cube|shoe|bowl|heart|community|burger|paw|menu|shop|pod|browser`), palette.
+  Optional video tour: `reel`, `poster`, `secs` (plus `wide: true` for a 16:9 video, `vtt` for captions, `videoLabel`) (for example `reels/singhs-burger.mp4`). A project with a reel gets a play button on its book page,
   a "Watch the video tour" card in the side panel, and clicking its page opens the video. `CONFIG.showreel` (hero) and `CONFIG.tour` (About card) work the same way.
 
 ## Video tours — `reels/`

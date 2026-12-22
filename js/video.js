@@ -1,6 +1,6 @@
 // Video tours: a smooth pop-up player for the reels (portrait 9:16).
 // openVideo(i) plays project i's reel; openVideo('showreel') / openVideo('tour') play the extra reels.
-import { CONFIG, PROJECTS, waLink } from './data.js?v=8';
+import { CONFIG, PROJECTS, waLink, fmtLen } from './data.js?v=9';
 
 const $ = (s) => document.querySelector(s);
 const ARROW = '<svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg>';
@@ -89,9 +89,18 @@ function load(key, autoplay) {
   const visit = $('#vm-visit'); visit.href = v.visit; $('#vm-visit-t').textContent = v.visitText;
   if (v.visit.startsWith('#')) visit.removeAttribute('target'); else visit.target = '_blank';
   const wa = $('#vm-wa'); if (wa) wa.href = waLink(v.wa);
+  box.classList.toggle('wide', !!v.wide);           // landscape videos get a wide player
   box.querySelector('.vm-video').style.backgroundImage = `url("${v.poster}")`;
+  player.querySelectorAll('track').forEach((t) => t.remove());
+  player.crossOrigin = 'anonymous';
   player.poster = v.poster;
   player.src = v.reel;
+  if (v.vtt) {                                       // captions, shown from the start
+    const tr = document.createElement('track');
+    tr.kind = 'captions'; tr.label = 'English'; tr.srclang = 'en'; tr.src = v.vtt; tr.default = true;
+    player.append(tr);
+    tr.addEventListener('load', () => { if (tr.track) tr.track.mode = 'showing'; });
+  }
   if (autoplay) {
     const p = player.play();
     if (p && p.catch) p.catch(() => { player.muted = true; player.play().catch(() => {}); });

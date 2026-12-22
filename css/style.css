@@ -350,3 +350,23 @@ html.vm-open .cursor-ring,html.vm-open .trail{opacity:0!important}
   .proj-panel .vt-img{width:36px;height:64px;border-radius:9px}
 }
 @media (prefers-reduced-motion:reduce){.vplay::after{animation:none}.vm-box,.vm-backdrop{transition:opacity .2s}}
+
+/* landscape (16:9) videos, such as a video guide */
+.vt-img.wide{width:96px;height:54px;border-radius:10px}
+.vmodal.wide .vm-box{flex-direction:column;align-items:stretch;gap:18px;width:min(1080px,94vw,calc((86vh - 120px) * 16 / 9))}
+.vmodal.wide .vm-video{width:100%;height:auto;aspect-ratio:16/9;border-radius:18px}
+.vmodal.wide .vm-video video{object-fit:contain;background:#0b1a2e}
+.vmodal.wide .vm-info{width:auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px}
+.vmodal.wide .vm-info .tag{order:-2}
+.vmodal.wide .vm-info h3{margin:0;font-size:26px;flex:1 1 220px}
+.vmodal.wide .vm-blurb{display:none}
+.vmodal.wide .vm-actions{flex-direction:row;flex-wrap:wrap}
+.vmodal.wide .vm-next{margin:0}
+.vm-video video::cue{font-family:inherit;font-size:18px;background:rgba(6,20,45,.72);color:#fff}
+@media (max-width:760px){
+  .vmodal.wide .vm-box{width:100%}
+  .proj-panel .vt-img.wide{width:72px;height:41px}
+  .vmodal.wide .vm-info{justify-content:center;text-align:center}
+  .vmodal.wide .vm-info h3{flex-basis:100%;font-size:19px}
+  .vm-video video::cue{font-size:12px}
+}

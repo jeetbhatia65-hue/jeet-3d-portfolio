@@ -1,6 +1,6 @@
 // Page UI: cursor, magnetic buttons, tilt cards, reveals, counters, nav, form, project panel.
-import { CONFIG, PROJECTS, waLink } from './data.js?v=8';
-import { bindVideoButtons } from './video.js?v=8';
+import { CONFIG, PROJECTS, waLink, fmtLen } from './data.js?v=9';
+import { bindVideoButtons } from './video.js?v=9';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -180,7 +180,9 @@ export function initUI() {
       if (pr && pr.reel) {
         pv.hidden = false; pv.dataset.video = String(i);
         $('#pp-video-img').style.backgroundImage = `url("${pr.poster}")`;
-        $('#pp-video-len').textContent = `${pr.secs} sec · see the website in action`;
+        $('#pp-video-img').classList.toggle('wide', !!pr.wide);
+        $('#pp-video b').textContent = `Watch the ${(pr.videoLabel || 'video tour').toLowerCase()}`;
+        $('#pp-video-len').textContent = pr.wide ? `${fmtLen(pr.secs)} · step by step, with captions` : `${fmtLen(pr.secs)} · see the website in action`;
       } else pv.hidden = true;
       $$('button', dots).forEach((b, k) => b.classList.toggle('on', k === i));
       panel.classList.remove('swap');

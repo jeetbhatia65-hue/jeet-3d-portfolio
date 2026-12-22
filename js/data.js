@@ -26,6 +26,8 @@ export const waLink = (text = CONFIG.whatsappMessage) =>
 // art: 'cube' | 'shoe' | 'bowl' | 'heart' | 'community' | 'burger' | 'paw' | 'menu' | 'shop' | 'browser'  (the little picture drawn on the page)
 // palette: [dark, light, accent]
 // reel / poster / secs: the project's video tour (from E:\Websites\Reels, saved small for the web in /reels). Leave out if there is none.
+// optional: wide: true for a landscape (16:9) video, vtt: a captions file, videoLabel: 'Video guide' (default 'Video tour').
+export const fmtLen = (s) => (s < 90 ? `${s} sec` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`);
 export const PROJECTS = [
   {
     title: 'Micro Support Solutions',
@@ -104,5 +106,17 @@ export const PROJECTS = [
     reel: 'reels/munchi-mart.mp4', poster: 'reels/munchi-mart.jpg', secs: 47,
     art: 'shop',
     palette: ['#a3231b', '#f7c548', '#fff4e2'],
+  },
+  {
+    title: 'Niveeta Indie-1 Pod',
+    kind: '3D product configurator',
+    blurb: 'A 3D sample of a one-person office pod: turn it, try every colour and finish, test the sound, and place it in your own room with AR.',
+    url: 'https://jeetbhatia65-hue.github.io/niveeta-pod-3d/',
+    tags: ['Three.js', 'Configurator', 'AR', 'Client sample'],
+    // the video guide lives with the pod sample itself, so it stays in one place
+    reel: 'https://jeetbhatia65-hue.github.io/niveeta-pod-3d/v/guide.mp4', poster: 'https://jeetbhatia65-hue.github.io/niveeta-pod-3d/v/guide-poster.jpg', vtt: 'https://jeetbhatia65-hue.github.io/niveeta-pod-3d/v/guide.vtt',
+    secs: 200, wide: true, videoLabel: 'Video guide',
+    art: 'pod',
+    palette: ['#1e3550', '#e64a2e', '#eef1f5'],
   },
 ];
