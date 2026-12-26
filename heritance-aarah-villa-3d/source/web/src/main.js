@@ -48,7 +48,7 @@ async function loadTextures(){
     const n=k.replace(/\.\w+$/,'');
     if(n==='seaA'||n==='seaB'){TEX[n]=frames(bmp);tick();return}
     if(small&&bmp.width>1024&&!n.startsWith('lm_'))bmp=await createImageBitmap(bmp,{resizeWidth:bmp.width/2,resizeHeight:bmp.height/2,resizeQuality:'high',...o});
-    const t=new THREE.Texture(bmp);t.flipY=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=/^(floor|deck|jetty|siding|thatch|btile)/.test(n)?an:/^(plaster|stucco|sand|reef|conc)/.test(n)?2:Math.min(4,an);
+    const t=new THREE.Texture(bmp);t.flipY=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=WEAK&&n.endsWith('_n')?1:/^(floor|deck|jetty|siding|thatch|btile)/.test(n)?an:WEAK?2:/^(plaster|stucco|sand|reef|conc)/.test(n)?2:Math.min(4,an);
     if(/_[ca]$/.test(n)||n.startsWith('lm_'))t.colorSpace=THREE.SRGBColorSpace;
     if(n.startsWith('lm_')){t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.anisotropy=2;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter}
     if(n==='sky')t.wrapT=THREE.ClampToEdgeWrapping,t.anisotropy=1;
@@ -127,7 +127,7 @@ function waterMask(){ // silhouette of the villas seen from the sun: their shado
 
 /* ---------- scene ---------- */
 let sea,sky,nb,mirrors=[];const extParts=[],inner=[];
-const pause_=()=>new Promise(r=>setTimeout(r));
+const pause_=()=>new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=()=>r();c.port2.postMessage(0)});
 async function build(){
   UI.progress(0,'Unpacking materials');await loadTextures();
   G.uNoise.value=noiseTex();G.uSky.value=TEX.sky;G.uA.value=TEX.seaA;G.uB.value=TEX.seaB;G.uSand.value=TEX.sand_c;G.uReef.value=TEX.reef_c;G.uSl.value.set(SEAD.seaA.m,SEAD.seaB.m);
@@ -144,11 +144,11 @@ async function build(){
         fragmentShader:COMMON+`uniform sampler2D t;uniform samplerCube env;varying vec2 vU;varying vec3 vW,vN;void main(){vec3 v=normalize(vW-cameraPosition),n=normalize(vN);if(dot(n,v)>0.)n=-n;float f=.04+.96*pow(1.-max(dot(-v,n),0.),5.);vec3 c=texture2D(t,vU).rgb*.115+textureLod(env,reflect(v,n),1.5).rgb*f*.8;gl_FragColor=vec4(fin(c),1.);}`});return}
       o.material=mn==='glassfloor'?glassMat('bed',{tint:[.5,.8,.7],a:.08,k:.7}):mn==='bowlwater'?glassMat('out',{tint:[.5,.55,.55],a:.25}):mn==='bottleglass'?glassMat('bed',{a:.10,f0:.10,k:1.6}):glassMat('bed',{a:.02,k:.22});
       o.renderOrder=3;return}
-    o.material=makeMat(mn,at);o.userData.z=ZONE[at];inner.push(o);if(at==='ext')extParts.push(o)})}
+    o.material=makeMat(mn,at);o.userData.z=ZONE[at];o.userData.at=at;inner.push(o);if(at==='ext')extParts.push(o)})}
   UI.progress(done/total,'Laying the thatch');await pause_();
   sky=buildSky();sea=buildSea();
   const tm=new THREE.ShaderMaterial({uniforms:{...pick(),uMap:{value:TEX.thatchcard_a},uCard:{value:1},uRep:{value:new THREE.Vector2(1,1)}},defines:{USE_COLOR:''},vertexShader:VERT.replace('attribute vec3 color;',''),fragmentShader:THATCH_F,side:THREE.DoubleSide});tm.vertexColors=true;tm.alphaToCoverage=true;
-  const th=new THREE.Mesh(thatchGeo(S,isTouch?{step:.26,seg:1.6,fr:3}:{}),tm);scene.add(th);
+  const th=new THREE.Mesh(thatchGeo(S,isTouch?{step:.26,seg:1.6,fr:3}:{}),tm);th.renderOrder=2;scene.add(th);
   const black=new THREE.ShaderMaterial({vertexShader:'void main(){gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);}',fragmentShader:'void main(){gl_FragColor=vec4(.02,.02,.02,1.);}'});
 nb=await buildNeighbours(scene,extParts,{S,thatch:tm,makeMat,black,low:isTouch});tick();
   const RS={name:'M',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null}},vertexShader:`uniform mat4 textureMatrix;varying vec4 q;void main(){q=textureMatrix*vec4(position,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform vec3 color;uniform sampler2D tDiffuse;varying vec4 q;void main(){gl_FragColor=vec4(texture2DProj(tDiffuse,q).rgb*vec3(.95,.965,.955),1.);}`};
@@ -167,8 +167,8 @@ nb=await buildNeighbours(scene,extParts,{S,thatch:tm,makeMat,black,low:isTouch})
   resize();await renderer.compileAsync(scene,camera);
   // draw every room behind the loading screen: nothing stutters later, and two picture sizes show how sharp this graphics card can go at 60 fps
   const keep=[pos.x,pos.y];if(!TEST){const rooms=[[0,-6.3,0],[0,-4.3,0],[0,1.3,0],[.1,4.6,3.14],[2.4,1,-1.3],[2.6,.4,-2.6],[-.3,6.6,3],[2.8,5.7,-1.8]],s1=scale,s2=s1*.6,full=innerWidth*innerHeight*Math.min(devicePixelRatio||1,1.5)**2;
-    const go=async s=>{scale=s;resize();const o=[];for(const [x,y,a] of rooms){mode='walk';pos.set(x,y);yaw=vyaw=a;apply(.016);const c=frameCost();if(c>1500||o.at(-1)>120){o.push(c);continue}const t=[frameCost(),frameCost(),frameCost(),frameCost()].sort((a,b)=>a-b);o.push((t[1]+t[2])/2);await pause_()}return o};
-    const A1=await go(s1);if(A1[1]>120)scale=.5;else{const A2=await go(s2),d=full*(s1*s1-s2*s2);const best=rooms.map((_,i)=>{const per=Math.max((A1[i]-A2[i])/d,1e-7),fix=Math.max(A1[i]-per*full*s1*s1,.3);return Math.sqrt(Math.max(13.2-fix,1)/(per*full))}).sort((a,b)=>a-b);
+    const go=async s=>{scale=s;resize();const o=[];if(frameCost()<120)for(let i=0;i<14;i++)frameCost();for(const [x,y,a] of rooms){mode='walk';pos.set(x,y);yaw=vyaw=a;apply(.016);const c=frameCost();if(c>1500||o.at(-1)>120){o.push(c);continue}const t=[frameCost(),frameCost(),frameCost(),frameCost()].sort((a,b)=>a-b);o.push((t[1]+t[2])/2);await pause_()}return o};
+    const A1=await go(s1);if(A1[1]>120)scale=.5;else{const A2=await go(s2),d=full*(s1*s1-s2*s2);const best=rooms.map((_,i)=>{const per=Math.max((A1[i]-A2[i])/d,1e-7),fix=Math.max(A1[i]-per*full*s1*s1,.3);return Math.sqrt(Math.max(14.6-fix,1)/(per*full))}).sort((a,b)=>a-b);
       scale=Math.max(.5,Math.min(1,best[1]));if(scale>.95)scale=1;window.__cost=[A1,A2].map(a=>a.map(v=>+v.toFixed(1)))}resize()}
   mode='idle';yaw=vyaw=0;pos.set(...keep);tick();UI.progress(1,'Ready')}
 function probes(){ // what each room reflects
@@ -198,6 +198,8 @@ export function zoneAt(x,y){
   if(y>1.0&&y<5.1&&x<2.03&&x>-2.3)return'bed';if(y>.40&&y<=1&&x>-.42&&x<.5)return'bed';
   if(x>=1.0&&x<3.7&&y>-1.3&&y<2.38&&(x>2.0||y<.43))return'bath';
   if(y>5.1&&x<2.3)return'deck';if(y>2.38&&x>2.0)return'sun';if(y>-1.35&&y<=.40&&x>-.8&&x<.92)return'porch';return y<-1.3?'jetty':'sun'}
+/* drawing order: what is close and covers the most comes first, so hidden surfaces cost nothing */
+const ORDER={bed:{furn:0,bed:1,ext:2,bath:3,extf:3,jet:4},bath:{bath:0,ext:1,bed:2,furn:3,extf:3,jet:4},deck:{extf:0,ext:1,bed:2,furn:3,bath:3,jet:4},sun:{extf:0,ext:1,bed:2,bath:2,furn:3,jet:4},porch:{ext:0,bed:1,furn:2,bath:3,jet:3,extf:4},jetty:{ext:0,jet:1,bed:2,bath:2,furn:3,extf:4}};let lastZ='';
 let ev=1,outK=1,inK=1;
 
 /* ---------- movement ---------- */
@@ -275,7 +277,7 @@ function apply(dt){
   camera.position.copy(V(pos.x,pos.y,0));camera.position.y=EYE+Math.sin(bob)*.011*Math.min(1,sp*1.6);
   camera.rotation.set(vpitch,vyaw,0,'YXZ');const fov=(camera.aspect<1?74:64)-zoom;if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix()}
   const z=zoneAt(pos.x,pos.y),E=EX[z],k=TEST?1:1-Math.exp(-dt*1.9);ev*=Math.pow(E.ev/ev,k);outK*=Math.pow(E.out/outK,k);G.uOut.value=outK;inK*=Math.pow((E.in||1)/inK,k);G.uIn.value=inK;
-  mirrors[0].visible=z==='bath';mirrors[1].visible=z==='bed'||z==='deck';for(const o of inner)o.renderOrder=o.userData.z===(z==='bed'||z==='bath'?z:'out')?0:1;camera.updateMatrixWorld();
+  mirrors[0].visible=z==='bath';mirrors[1].visible=z==='bed'||z==='deck';if(z!==lastZ){lastZ=z;const t=ORDER[z];for(const o of inner)o.renderOrder=t[o.userData.at]}camera.updateMatrixWorld();
   G.uCamOut.value=z==='bed'||z==='bath'?0:1;Sound.zone(z);drawHS(z);return z}
 let frame=0;function render(){frame++;renderer.info.reset();G.uEV.value=ev;nb.cull(camera,lite?15:-1);renderer.render(scene,camera)}
 let last=0,sdt=.0167;

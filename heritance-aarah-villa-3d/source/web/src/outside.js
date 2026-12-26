@@ -46,7 +46,7 @@ export async function buildNeighbours(scene,parts,{S,thatch,makeMat,black,low}){
   const C=new THREE.Vector3(1.0*S,1.0*S,-2.6*S),ball=M.map(m=>new THREE.Sphere(C.clone().applyMatrix4(m),8.6*S));
   const sets=[];const set=(ids)=>{const a=new THREE.InstancedBufferAttribute(new Float32Array(ids.length*16),16);a.setUsage(THREE.DynamicDrawUsage);ids.forEach((k,i)=>M[k].toArray(a.array,i*16));const s={ids,a,m:[],key:''};sets.push(s);return s};
   const all=set(M.map((_,i)=>i)),near=set([0,1]),far=set(M.map((_,i)=>i).slice(2));
-  const inst=(g,m,s)=>{const im=new THREE.InstancedMesh(g,m,s.ids.length);im.instanceMatrix=s.a;im.frustumCulled=false;s.m.push(im);scene.add(im);return im};
+  const inst=(g,m,s)=>{const im=new THREE.InstancedMesh(g,m,s.ids.length);im.instanceMatrix=s.a;im.frustumCulled=false;im.renderOrder=5;s.m.push(im);scene.add(im);return im};
   const O=(g,x,z,y)=>g.translate(x*S,z*S,-y*S);
   for(const p of parts){if(/glass|warm/.test(p.material.name))continue;p.updateWorldMatrix(true,false);
     const g=p.geometry.clone().applyMatrix4(p.matrixWorld),a=g.attributes.position,xyz=new Float32Array(a.count*3);for(let i=0;i<a.count;i++){xyz[i*3]=a.getX(i);xyz[i*3+1]=a.getY(i);xyz[i*3+2]=a.getZ(i)}
