@@ -1,0 +1,281 @@
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {Reflector} from 'three/addons/objects/Reflector.js';
+import {MD,LMAX,COL,PATH,SEAD} from './data.js';
+import {COMMON,VERT,FRAG,THATCH_F,SKY_F,SEA_V,SEA_F} from './glsl.js';
+import {thatchGeo,buildNeighbours} from './outside.js';
+import {UI} from './ui.js';
+import {Sound} from './sound.js';
+
+const S=1.33, Q=new URLSearchParams(location.search);
+export const V=(x,y,z=0)=>new THREE.Vector3(x*S,z*S,-y*S);      // villa plan units -> world
+const isTouch=matchMedia('(pointer:coarse)').matches||Q.has('touch');
+const SUN=new THREE.Vector3(.36,.969,.80).normalize();           // direction to the sun, as in the sky photograph
+const TEST=Q.has('test');
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:TEST,stencil:false});
+renderer.toneMapping=THREE.NoToneMapping;renderer.outputColorSpace=THREE.LinearSRGBColorSpace;   // the materials do both
+renderer.info.autoReset=false;
+document.getElementById('view').appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.matrixWorldAutoUpdate=false;
+const camera=new THREE.PerspectiveCamera(66,1,.06,1400);
+const EYE=1.55;
+
+/* ---------- assets (embedded, so the file opens by double-click) ---------- */
+const A=window.ASSETS||{},VER=window.VER||'';
+const keys=window.FILES||Object.keys(A);let done=0;const total=keys.length+5;
+const tick=()=>{done++;UI.progress(done/total)};
+const b64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+const TEX={};
+async function bytes(k){ // embedded in the offline file, separate files on the web
+  if(A[k]){const u=b64(A[k]);delete A[k];return u}
+  for(let t=0;;t++)try{const r=await fetch('assets/'+k+'?v='+VER);if(!r.ok)throw new Error(k+' '+r.status);return new Uint8Array(await r.arrayBuffer())}catch(e){if(t>2)throw e;await new Promise(r=>setTimeout(r,700*(t+1)))}}
+const pool=(list,n,f)=>{const q=[...list];return Promise.all(Array.from({length:n},async()=>{while(q.length)await f(q.shift())}))};
+let PREMUL=false;
+async function checkAlpha(o){ // a few browsers return colours already multiplied by alpha; the light maps need to know
+  try{const b=await createImageBitmap(new Blob([b64('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGM4ceJEKAAHYgKu0Y30WgAAAABJRU5ErkJggg==')],{type:'image/png'}),o),g=renderer.getContext(),t=g.createTexture(),f=g.createFramebuffer(),p=new Uint8Array(4);
+    g.bindTexture(g.TEXTURE_2D,t);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,b);g.bindFramebuffer(g.FRAMEBUFFER,f);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,t,0);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,p);
+    g.bindFramebuffer(g.FRAMEBUFFER,null);g.deleteFramebuffer(f);g.deleteTexture(t);renderer.resetState();PREMUL=p[0]<140;window.__premul=[...p]}catch(e){}}
+async function loadTextures(){
+  const an=Math.min(isTouch?4:8,renderer.capabilities.getMaxAnisotropy());
+  const small=isTouch&&Math.min(screen.width,screen.height)<800;
+  const o={colorSpaceConversion:'none',premultiplyAlpha:'none'};
+  await checkAlpha(o);
+  await pool(keys.filter(k=>!k.endsWith('.glb')),isTouch?4:8,async k=>{
+    let bmp=await createImageBitmap(new Blob([await bytes(k)],{type:k.endsWith('.jpg')?'image/jpeg':'image/webp'}),o);
+    const n=k.replace(/\.\w+$/,'');
+    if(n==='seaA'||n==='seaB'){TEX[n]=frames(bmp);tick();return}
+    if(small&&bmp.width>1024&&!n.startsWith('lm_'))bmp=await createImageBitmap(bmp,{resizeWidth:bmp.width/2,resizeHeight:bmp.height/2,resizeQuality:'high',...o});
+    const t=new THREE.Texture(bmp);t.flipY=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=/^(floor|deck|jetty|siding|thatch|btile)/.test(n)?an:/^(plaster|stucco|sand|reef|conc)/.test(n)?2:Math.min(4,an);
+    if(/_[ca]$/.test(n)||n.startsWith('lm_'))t.colorSpace=THREE.SRGBColorSpace;
+    if(n.startsWith('lm_')){t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.anisotropy=2;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter}
+    if(n==='sky')t.wrapT=THREE.ClampToEdgeWrapping,t.anisotropy=1;
+    t.needsUpdate=true;TEX[n]=t;renderer.initTexture(t);tick()});
+}
+function frames(bmp){ // 48 wave frames -> texture array
+  const n=256,N=48,c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(bmp,0,0);
+  const d=new Uint8Array(n*n*4*N);for(let f=0;f<N;f++)d.set(x.getImageData(f%8*n,(f>>3)*n,n,n).data,f*n*n*4);
+  const t=new THREE.DataArrayTexture(d,n,n,N);t.format=THREE.RGBAFormat;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=2;t.needsUpdate=true;return t}
+function noiseTex(){ // tileable RGB value noise used by sky and sea
+  const n=256,d=new Uint8Array(n*n*4);let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  for(let c=0;c<3;c++){const a=new Float32Array(n*n);let amp=1,tot=0;
+    for(let f=4;f<=128;f*=2){const g=new Float32Array(f*f).map(R);
+      for(let y=0;y<n;y++)for(let x=0;x<n;x++){const u=x/n*f,v=y/n*f,i=u|0,j=v|0;let p=u-i,q=v-j;p=p*p*(3-2*p);q=q*q*(3-2*q);const i2=(i+1)%f,j2=(j+1)%f;
+        a[y*n+x]+=amp*((g[j*f+i]*(1-p)+g[j*f+i2]*p)*(1-q)+(g[j2*f+i]*(1-p)+g[j2*f+i2]*p)*q)}
+      tot+=amp;amp*=.52}
+    for(let i=0;i<n*n;i++)d[i*4+c]=a[i]/tot*255}
+  for(let i=3;i<d.length;i+=4)d[i]=255;
+  const t=new THREE.DataTexture(d,n,n);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t}
+
+
+const G={uTime:{value:0},uSun:{value:SUN},uEV:{value:1},uOut:{value:1},uIn:{value:1},uLin:{value:0},uRes:{value:new THREE.Vector2(1,1)},uSky:{value:null},uNoise:{value:null},uMask:{value:null},uMaskM:{value:new THREE.Matrix4()},uA:{value:null},uB:{value:null},uSand:{value:null},uReef:{value:null},uSl:{value:new THREE.Vector2()},uCamOut:{value:0}};
+
+/* ---------- materials : baked light + one small shader ---------- */
+const ZONE={bed:'bed',furn:'bed',bath:'bath',ext:'out',extf:'out',jet:'out'};
+const PROBE={bed:{pos:V(.1,3.0,1.05),box:[V(-1.75,5.15,0),V(2.05,.95,2.6)],dom:new THREE.Vector3(.05,.45,-1)},
+             bath:{pos:V(2.75,.6,1.05),box:[V(2.02,2.4,0),V(3.64,-1.28,2.22)],dom:new THREE.Vector3(.75,.35,-.65)},
+             out:{pos:V(1.0,-3.2,1.2),box:null,dom:new THREE.Vector3(.15,1,-.35)},sea:{pos:V(.6,8.3,1.05),box:null,dom:new THREE.Vector3(0,1,0)}};
+for(const p of Object.values(PROBE)){p.dom.normalize();p.env={value:null};if(p.box){const a=p.box[0].clone().min(p.box[1]),b=p.box[0].clone().max(p.box[1]);p.box=[a,b]}}
+const mats={};
+const FAB=/linen|linen2|curtain|sheer|satin|velvet|trellis|taupe|terry|navy|cloth|shade|rope/,MATT=/plaster|stucco|ceil|white|paper|aqua|conc|pile|grille|black$/;
+const NK={swirl:1.15,floor:.30,plaster:.5,stucco:.6,mosaic:1,btile:.4,stile:.4,deck:1,curtain:1.1,siding:.9,linen:1,satin:.7,whitelinen:.9,leather:1,rattan:1.2,jetty:1};
+export function makeMat(name,atlas,o={}){
+  const key=name+'|'+atlas+(o.k||'');if(mats[key])return mats[key];
+  const d=MD[name]||{c:[128,128,128]},zone=ZONE[atlas]||'out',P=PROBE[zone],[su,sv]=d.s||[1,1];
+  const lm=o.lm!==false&&TEX['lm_'+atlas]&&!d.e?TEX['lm_'+atlas]:null,fab=FAB.test(name),matt=MATT.test(name);
+  const c=new THREE.Color().setRGB(...(d.c||[255,255,255]).map(v=>v/255),THREE.SRGBColorSpace);const n=d.tex||d.n;
+  const u={uTint:{value:new THREE.Vector3(c.r,c.g,c.b)},uEmit:{value:new THREE.Vector3()},uRep:{value:new THREE.Vector2(1/su,1/sv)},uRough:{value:d.tex&&TEX[d.tex+'_n']?(name==='deck'?.72:1):d.r??.8},uMetal:{value:d.metal?1:0},
+    uSpec:{value:fab?0:matt?.12:name==='floor'?1.55:name==='swirl'?1.3:name==='deck'?1.3:name==='stile'?.10:/^(beam|rail)$/.test(name)&&zone==='out'?1.35:name==='blackmetal'?.35:d.metal?1:.85},uFuzz:{value:fab?(/velvet|terry|navy/.test(name)?1.1:.38):0},uNk:{value:NK[name]??.8},uOp:{value:d.op||1},
+    uLM:{value:lm?LMAX[atlas]:1},uSunK:{value:1},uRef:{value:zone==='out'?.5:.10},uDom:{value:P.dom},uDomK:{value:zone==='out'?.9:1.25},uEnvK:{value:1},uEnv:P.env,uLmap:{value:lm},uMap:{value:d.tex?TEX[d.tex+'_c']:null},uNrm:{value:n?TEX[n+'_n']||null:null}};
+  for(const k of['uTime','uSun','uEV','uOut','uIn','uLin','uRes','uSky'])u[k]=G[k];
+  if(P.box){u.uB0={value:P.box[0]};u.uB1={value:P.box[1]};u.uBP={value:P.pos}}
+  if(d.e){u.uTint.value.set(0,0,0);u.uEmit.value.set(3.2,2.0,.95)}
+  if(name==='blind')u.uEmit.value.set(.0042,.0026,.0019);else if(name==='curtain'&&zone==='bed')u.uEmit.value.set(.006,.0058,.0054);else if(name==='sheer')u.uEmit.value.set(.03,.03,.031);else if(name==='shade')u.uEmit.value.set(.012,.010,.007);
+  const D={ZONEK:zone==='out'?'uOut':'uIn'};if(lm)D.USE_LM='';if(lm&&PREMUL)D.PREMUL='';if(u.uMap.value)D.USE_TEX='';if(u.uNrm.value)D.USE_NRM='';if(P.box)D.BOXP='';if(zone==='bath')D.INB='';if(d.dbl)D.DBL='';if(zone==='out'&&!fab)D.SUNSPEC='';if(fab||/plaster|stucco|ceil|paper|aqua|conc|pile/.test(name))D.NOSPEC='';
+  const m=new THREE.ShaderMaterial({uniforms:u,defines:D,vertexShader:VERT,fragmentShader:FRAG,side:d.dbl?THREE.DoubleSide:THREE.FrontSide,transparent:!!d.op,depthWrite:!d.op});m.name=name;m.userData.zone=zone;return mats[key]=m}
+const glassMats=[];
+function glassMat(zone,{tint=[1,1,1],a=.05,f0=.04,k=1}={}){
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.FrontSide,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,
+    uniforms:{...pick(),env:PROBE[zone].env,envB:PROBE.bath.env,envO:PROBE.sea.env,uCamOut:G.uCamOut,tint:{value:new THREE.Vector3(...tint)},a:{value:a},f0:{value:f0},k:{value:k}},
+    vertexShader:`varying vec3 vW,vN;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader:COMMON+`uniform samplerCube env,envB,envO;uniform vec3 tint;uniform float a,f0,k,uCamOut;varying vec3 vW,vN;void main(){vec3 v=normalize(vW-cameraPosition),n=normalize(vN);if(dot(n,v)>0.)n=-n;float f=f0+(1.-f0)*pow(1.-max(dot(-v,n),0.),5.);vec3 r=reflect(v,n),c;
+      if(uCamOut>.5)c=min(textureLod(envO,r,0.).rgb,vec3(3.))*min(f*2.1,1.)*uOut;                                       // from the deck: sea and sky
+      else c=min(mix(textureLod(env,r,.5).rgb,textureLod(envB,r,.5).rgb,step(2.70,vW.x)*step(-3.225,vW.z)),vec3(6.))*f*k*${zone==='out'?'uOut':'uIn'};   // from inside: the room it stands in
+      c+=tint*a*.03;gl_FragColor=vec4(max(fin(c)-.004,0.),min(f*(uCamOut>.5?1.7:.9)+a,1.));}`});
+  glassMats.push(m);return m}
+const pick=()=>{const u={};for(const k of['uTime','uSun','uEV','uOut','uIn','uLin','uRes','uSky'])u[k]=G[k];return u};
+
+/* ---------- sea & sky ---------- */
+const SEA=-1.75*S;
+function buildSea(){
+  const nr=isTouch?56:96,na=isTouch?96:160,p=[],ix=[];p.push(0,0,0);for(let i=1;i<=nr;i++){const t=i/nr,r=t<.85?62*Math.pow(t/.85,1.35):62*Math.pow(1200/62,(t-.85)/.15);for(let j=0;j<na;j++){const a=j/na*Math.PI*2;p.push(Math.cos(a)*r,0,Math.sin(a)*r)}}
+  for(let j=0;j<na;j++)ix.push(0,1+(j+1)%na,1+j);for(let i=0;i<nr-1;i++)for(let j=0;j<na;j++){const a=1+i*na+j,b=1+i*na+(j+1)%na;ix.push(a,b,a+na,b,b+na,a+na)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);
+  const o=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:G,vertexShader:SEA_V,fragmentShader:SEA_F}));o.position.y=SEA;o.renderOrder=8;o.frustumCulled=false;scene.add(o);return o}
+function buildSky(){
+  const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:G,vertexShader:`varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}`,fragmentShader:SKY_F});
+  const o=new THREE.Mesh(new THREE.SphereGeometry(10,48,24),m);o.frustumCulled=false;o.renderOrder=9;scene.add(o);return o}
+function waterMask(){ // silhouette of the villas seen from the sun: their shadow on the lagoon
+  const cam=new THREE.OrthographicCamera(-40,40,26,-26,1,300);const c=V(1.2,2,0);cam.position.copy(c).addScaledVector(SUN,120);cam.lookAt(c);cam.updateMatrixWorld();
+  const rt=new THREE.WebGLRenderTarget(2048,1332,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
+  const hid=[];scene.traverse(o=>{if(o.isMesh&&(o===sea||o===sky||o.userData.nomask)&&o.visible){o.visible=false;hid.push(o)}});
+  scene.overrideMaterial=new THREE.MeshBasicMaterial({color:0,side:THREE.DoubleSide});scene.background=new THREE.Color(1,1,1);
+  renderer.setRenderTarget(rt);renderer.clear();renderer.render(scene,cam);renderer.setRenderTarget(null);scene.overrideMaterial=null;scene.background=null;hid.forEach(o=>o.visible=true);
+  G.uMask.value=rt.texture;G.uMaskM.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)}
+
+/* ---------- scene ---------- */
+let sea,sky,nb,mirrors=[];const extParts=[],inner=[];
+const pause_=()=>new Promise(r=>setTimeout(r));
+async function build(){
+  UI.progress(0,'Unpacking materials');await loadTextures();
+  G.uNoise.value=noiseTex();G.uSky.value=TEX.sky;G.uA.value=TEX.seaA;G.uB.value=TEX.seaB;G.uSand.value=TEX.sand_c;G.uReef.value=TEX.reef_c;G.uSl.value.set(SEAD.seaA.m,SEAD.seaB.m);
+  const L=new GLTFLoader();L.setMeshoptDecoder(MeshoptDecoder);
+  UI.progress(done/total,'Raising the villa');
+  for(const file of['villa.glb','props.glb']){
+  const g=await L.parseAsync((await bytes(file)).buffer,'');tick();
+  const root=g.scene;scene.add(root);root.updateMatrixWorld(true);
+  root.traverse(o=>{if(!o.isMesh)return;let n=o;while(n.parent!==root)n=n.parent;const at=n.name,mn=o.material.name;
+    if(at.startsWith('G_')){
+      o.userData.nomask=at!=='G_frost';if(mn==='mirror'){o.visible=false;return}
+      if(mn==='frost'){MD.frost={c:[214,230,222],op:.86,dbl:1,r:.5};o.material=makeMat('frost','bath',{lm:false});return}
+      if(mn==='tvscreen'){o.material=new THREE.ShaderMaterial({uniforms:{...pick(),t:{value:TEX.tv_c||TEX.sky},env:PROBE.bed.env},vertexShader:`varying vec2 vU;varying vec3 vW,vN;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}`,
+        fragmentShader:COMMON+`uniform sampler2D t;uniform samplerCube env;varying vec2 vU;varying vec3 vW,vN;void main(){vec3 v=normalize(vW-cameraPosition),n=normalize(vN);if(dot(n,v)>0.)n=-n;float f=.04+.96*pow(1.-max(dot(-v,n),0.),5.);vec3 c=texture2D(t,vU).rgb*.115+textureLod(env,reflect(v,n),1.5).rgb*f*.8;gl_FragColor=vec4(fin(c),1.);}`});return}
+      o.material=mn==='glassfloor'?glassMat('bed',{tint:[.5,.8,.7],a:.08,k:.7}):mn==='bowlwater'?glassMat('out',{tint:[.5,.55,.55],a:.25}):mn==='bottleglass'?glassMat('bed',{a:.10,f0:.10,k:1.6}):glassMat('bed',{a:.02,k:.22});
+      o.renderOrder=3;return}
+    o.material=makeMat(mn,at);o.userData.z=ZONE[at];inner.push(o);if(at==='ext')extParts.push(o)})}
+  UI.progress(done/total,'Laying the thatch');await pause_();
+  sky=buildSky();sea=buildSea();
+  const tm=new THREE.ShaderMaterial({uniforms:{...pick(),uMap:{value:TEX.thatchcard_a},uCard:{value:1},uRep:{value:new THREE.Vector2(1,1)}},defines:{USE_COLOR:''},vertexShader:VERT.replace('attribute vec3 color;',''),fragmentShader:THATCH_F,side:THREE.DoubleSide});tm.vertexColors=true;tm.alphaToCoverage=true;
+  const th=new THREE.Mesh(thatchGeo(S,isTouch?{step:.26,seg:1.6,fr:3}:{}),tm);scene.add(th);
+  const black=new THREE.ShaderMaterial({vertexShader:'void main(){gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);}',fragmentShader:'void main(){gl_FragColor=vec4(.02,.02,.02,1.);}'});
+nb=await buildNeighbours(scene,extParts,{S,thatch:tm,makeMat,black,low:isTouch});tick();
+  const RS={name:'M',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null}},vertexShader:`uniform mat4 textureMatrix;varying vec4 q;void main(){q=textureMatrix*vec4(position,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform vec3 color;uniform sampler2D tDiffuse;varying vec4 q;void main(){gl_FragColor=vec4(texture2DProj(tDiffuse,q).rgb*vec3(.95,.965,.955),1.);}`};
+  const mk=(w,h,p,tw,thh)=>{const r=new Reflector(new THREE.PlaneGeometry(w,h),{textureWidth:tw,textureHeight:thh,clipBias:.002,shader:RS,multisample:isTouch?0:2});r.rotation.y=-Math.PI/2;r.position.copy(p);r.userData.nomask=true;scene.add(r);mirrors.push(r);return r};
+  const lo=isTouch||scale<1;mk(1.57*S,.445*S,V(3.682,-.46,1.1225),lo?768:1024,lo?432:576);mk(.592*S,1.862*S,V(1.969,2.07,1.0),lo?512:768,lo?320:512);
+  // a mirror redraws the room, so it leaves out what it cannot show
+  mirrors.forEach((r,i)=>{const f=r.onBeforeRender,h=inner.filter(o=>o.userData.z===(i?'bath':'none'));r.onBeforeRender=(a,b,c)=>{if(lite&&frame%3)return;nb.show(false);for(const o of h)o.visible=false;f.call(r,a,b,c);for(const o of h)o.visible=true;nb.show(true)}});
+  UI.progress(.95,'Catching the light');await pause_();
+  scene.updateMatrixWorld(true);waterMask();probes();tick();
+  resize();await renderer.compileAsync(scene,camera);
+  // draw every room once behind the loading screen, so nothing stutters later
+  const keep=[pos.x,pos.y];if(!TEST)for(const [x,y,a] of [[0,-4.3,0],[0,1.3,0],[.1,4.6,3.14],[2.4,1,-1.3],[2.6,.4,-2.6],[0,5.6,0],[2.8,5.7,-1.8]]){mode='walk';pos.set(x,y);yaw=vyaw=a;apply(.016);render();await pause_()}
+  mode='idle';yaw=vyaw=0;pos.set(...keep);tick();UI.progress(1,'Ready')}
+function probes(){ // what each room reflects
+  const vis=[];scene.traverse(o=>{if(o.isMesh&&(mirrors.includes(o)||glassMats.includes(o.material))&&o.visible){o.visible=false;vis.push(o)}});
+  G.uLin.value=1;G.uOut.value=G.uIn.value=1;const blank=new THREE.WebGLCubeRenderTarget(4);for(const p of Object.values(PROBE))p.env.value=blank.texture;
+  for(const pass of [0,1])for(const z of ['out','bath','bed','sea']){if(z==='sea'&&!pass)continue;const p=PROBE[z];G.uOut.value=z==='out'||z==='sea'?1:.42;
+    const rt=new THREE.WebGLCubeRenderTarget(256,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
+    const c=new THREE.CubeCamera(.05,1500,rt);c.position.copy(p.pos);c.updateMatrixWorld(true);c.update(renderer,scene);p.next=rt.texture;if(pass||z)p.env.value=rt.texture}
+  G.uLin.value=0;vis.forEach(o=>o.visible=true)}
+
+/* ---------- picture size : follows the graphics card, so walking stays smooth ---------- */
+let scale=1,cap=1;
+try{const gl=renderer.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info'),n=x?gl.getParameter(x.UNMASKED_RENDERER_WEBGL):'';if(/Intel|MX ?\d|GT ?\d{3}|GTX? ?[79]\d\dM|Vega|Radeon\(TM\) (R\d|Graphics)|Mali|Adreno [3-6]/i.test(n)&&!TEST)scale=.8;window.__gpu=n}catch{}
+function resize(){const w=innerWidth,h=innerHeight,base=Math.min(devicePixelRatio||1,isTouch?1.5:1.5);renderer.setPixelRatio(TEST?1:base*scale);renderer.setSize(w,h);renderer.getDrawingBufferSize(G.uRes.value);camera.aspect=w/h;camera.fov=w/h<1?74:64;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);
+let good=0,bad=0,lite=false,span=0,rest=0;const win=[],best=[];
+function govern(ms){ // called with every real frame time; works on the median, so a single hiccup changes nothing
+  if(document.hidden||ms>3000){win.length=0;span=0;return}if((rest-=ms)>0)return;win.push(ms);span+=ms;if(span<900||win.length<4)return;
+  const a=[...win].sort((x,y)=>x-y)[win.length>>1];win.length=0;span=0;best.push(a);if(best.length>30)best.shift();
+  const goal=Math.min(17,Math.max(6.5,Math.min(...best)));            // the screen's own pace, 60 Hz or faster
+  if(a>goal*1.25&&a>17.5){good=0;if(scale>.5){cap=Math.min(cap,scale);scale=Math.max(.5,scale*Math.max(.72,Math.sqrt(goal*1.02/a)));rest=600;resize()}else if(++bad>2)lite=true}
+  else{bad=0;if(++good>9&&scale<cap*.94){scale=Math.min(cap*.94,scale*1.1);good=0;rest=600;resize()}}}
+
+/* phone-like auto exposure, by where the visitor stands */
+const EX={bed:{ev:14.2,out:.195},bath:{ev:13.6,out:.195},porch:{ev:3.3,out:.52,in:3.4},deck:{ev:3.35,out:.455,in:2.5},sun:{ev:1.28,out:.88,in:5.2},jetty:{ev:.93,out:.86,in:6.5}};
+export function zoneAt(x,y){
+  if(y>1.0&&y<5.1&&x<2.03&&x>-2.3)return'bed';if(y>.40&&y<=1&&x>-.42&&x<.5)return'bed';
+  if(x>=1.0&&x<3.7&&y>-1.3&&y<2.38&&(x>2.0||y<.43))return'bath';
+  if(y>5.1&&x<2.3)return'deck';if(y>2.38&&x>2.0)return'sun';if(y>-1.35&&y<=.40&&x>-.8&&x<.92)return'porch';return y<-1.3?'jetty':'sun'}
+let ev=1,outK=1,inK=1;
+
+/* ---------- movement ---------- */
+const pos=new THREE.Vector2(.06,-4.3);let yaw=0,pitch=-.04,vyaw=0,vpitch=-.04;const vel=new THREE.Vector2();   // plan units
+const R=.15;
+const yc=x=>-6.02+3*Math.sin(.06*x);
+const WALK=[[-1.65,2.02,1,5.12],[-.24,.43,.15,1.1],[-.79,.88,-1.42,.36],[-.5,.62,-5.5,-1.3],[-1.2,1.36,5,5.35],[-2.3,2.26,5.2,7.1],[1.9,4.95,5.2,6.5],[2.2,4.95,2.46,6.5],[4.18,4.93,6.3,7.24],[2.05,3.6,-1.24,2.33],[1.9,2.2,1.03,1.74],[1.0,2.1,-1.24,.4],[2.17,2.64,2.2,2.6]];
+const CB=COL.map(c=>c.map(v=>v/S));
+function free(x,y){
+  let ok=false;for(const w of WALK)if(x>w[0]&&x<w[1]&&y>w[2]&&y<w[3]){ok=true;break}
+  if(!ok&&Math.abs(x)<30&&Math.abs(y-yc(x))<.70)ok=true;if(!ok)return false;
+  for(const c of CB){const dx=x-Math.max(c[0],Math.min(x,c[1])),dy=y-Math.max(c[2],Math.min(y,c[3]));if(dx*dx+dy*dy<R*R)return false}return true}
+const key={};let joy=new THREE.Vector2(),run=false;
+let mode='idle',tourT=0,tourPaused=false,started=false;
+const KM={KeyW:'f',ArrowUp:'f',KeyS:'b',ArrowDown:'b',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r'};
+addEventListener('keydown',e=>{if(KM[e.code]){key[KM[e.code]]=1;if(mode==='tour'&&started)exitTour();e.preventDefault()}if(e.shiftKey)run=true;if(e.code==='Space'&&mode==='tour'){pauseTour();e.preventDefault()}});
+addEventListener('keyup',e=>{if(KM[e.code])key[KM[e.code]]=0;if(!e.shiftKey)run=false});addEventListener('blur',()=>{for(const k in key)key[k]=0});
+const cv=renderer.domElement;let drag=null,moved=0;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};moved=0;cv.setPointerCapture?.(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(document.pointerLockElement===cv){look(e.movementX,e.movementY,.0021);return}if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved+=Math.abs(dx)+Math.abs(dy);drag.x=e.clientX;drag.y=e.clientY;if(mode==='tour')exitTour();look(-dx,-dy,isTouch?.0048:.0034)});
+const up=e=>{if(drag&&drag.id===e.pointerId){if(moved<5&&mode==='walk'&&!isTouch&&document.pointerLockElement!==cv)try{const p=cv.requestPointerLock();p?.catch?.(()=>{})}catch{}drag=null}};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',()=>drag=null);
+let zoom=0;cv.addEventListener('wheel',e=>{zoom=Math.max(0,Math.min(28,zoom-e.deltaY*.02));e.preventDefault()},{passive:false});
+function look(dx,dy,k){if(mode!=='walk')return;yaw-=dx*k*(1-zoom/45);pitch=Math.max(-1.35,Math.min(1.3,pitch-dy*k*(1-zoom/45)))}
+
+/* ---------- guided tour : the reference video's own route ---------- */
+const TP=PATH.map(p=>new THREE.Vector3(p[0]/S,p[1]/S,0)),TD=PATH.map(p=>new THREE.Vector3(p[2],p[3],p[4]));
+TP.forEach(p=>{if(p.y<-5.2||free(p.x,p.y))return;for(let k=1;k<900;k++){const a=k*2.39996,r=.012*Math.sqrt(k)*1.0;const x=p.x+Math.cos(a)*r,y=p.y+Math.sin(a)*r;if(free(x,y)){p.set(x,y,0);break}}});
+const curve=new THREE.CatmullRomCurve3(TP,false,'centripetal');const TLEN=150;
+const CAP=[[0,'The jetty','A timber walkway over the lagoon'],[.13,'Arrival','Slatted siding and hand-laid thatch'],[.185,'The desk','Leather chair behind the headboard'],[.235,'The day bed','Carved swirl panel in a lit alcove'],[.275,'Glass floor','A window to the reef at the foot of the bed'],[.33,'The bed','Mosaic-timber wardrobes behind'],[.42,'The bathroom','Free-standing tub by the blinds'],[.50,'Shower','Rain shower on a glass-mosaic spine'],[.62,'Back through the suite',''],[.745,'The covered terrace','Day bed under the rafters'],[.86,'The sun deck','Loungers, and steps into the sea'],[.965,'The lagoon','']];
+function startTour(from=0){mode='tour';tourT=from;tourPaused=false;started=false;setTimeout(()=>started=true,400);UI.mode('tour');UI.paused(false);document.exitPointerLock?.()}
+function pauseTour(){tourPaused=!tourPaused;UI.paused(tourPaused)}
+function exitTour(){if(mode!=='tour')return;mode='walk';yaw=vyaw;pitch=vpitch;UI.mode('walk');UI.caption();for(let k=0;k<60&&!free(pos.x,pos.y);k++){const a=k*2.4,r=.03*k/3;if(free(pos.x+Math.cos(a)*r,pos.y+Math.sin(a)*r)){pos.x+=Math.cos(a)*r;pos.y+=Math.sin(a)*r}}}
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+function tourAt(u){const n=TP.length-1,f=Math.min(n-1e-4,u*n),i=f|0,k=f-i;const p=curve.getPoint(Math.min(u,1));
+  const g=j=>TD[Math.max(0,Math.min(n,j))];const d=new THREE.Vector3();const w=[(1-k)**3/6,(3*k**3-6*k*k+4)/6,(-3*k**3+3*k*k+3*k+1)/6,k**3/6];for(let j=0;j<4;j++)d.addScaledVector(g(i-1+j),w[j]);d.normalize();
+  return{p,yaw:Math.atan2(-d.x,d.y),pitch:Math.asin(d.z)*.75}}
+
+/* ---------- hotspots ---------- */
+const HS=[['bed','The Bed','King bed on a floating timber plinth, dressed in satin-stripe linen with a velvet runner.',.11,3.0,.5],
+['bed','Day Bed & Swirl Panel','A deep sofa set in an alcove, against a carved panel of overlapping spirals.',-1.9,3.2,.62],
+['bed','Glass Floor','A framed glass panel looks straight down to the lagoon.',.07,4.05,.03],
+['bed','Writing Desk','Slatted luggage benches on both sides; leather chair and brass lamp.',.1,1.9,.66],
+['bed','Wardrobe','Three doors faced in raised mosaic timber.',1.2,1.02,1.05],
+['bed','Minibar','Lit shelves for glasses, coffee machine and wine.',-.82,.95,1.0],
+['bed','Media Corner','Television on a walnut console, angled to the bed.',1.38,4.3,.8],
+['bath','Free-standing Tub','Set beneath a wide window with timber blinds.',3.06,1.35,.5],
+['bath','Twin Vanity','Two vessel basins on dark timber, with travertine behind.',3.45,-.45,.72],
+['bath','Rain Shower','Walk-in shower with a glass-mosaic spine.',1.35,-.85,1.1],
+['deck','Terrace Day Bed','Shaded outdoor sofa behind a timber privacy screen.',-1.75,5.95,.55],
+['deck','Dining for Two','Round teak table with woven chairs.',1.17,6.42,.62],
+['sun','Sun Loungers','Two woven loungers inside a louvred privacy fence.',3.9,4.2,.38],
+['sun','Steps to the Lagoon','Private stairs lead down into the water.',3.4,6.9,.25],
+['jetty','Your Front Door','Wooden bowl for rinsing sandy feet; the villa door stands open.',.1,.1,1.1]];
+HS.forEach(h=>h.w=V(h[3],h[4],h[5]));UI.hotspots(HS,i=>UI.info(HS[i]));
+function drawHS(z){const v=new THREE.Vector3();const jet=pos.y<-.9;HS.forEach((h,i)=>{let on=mode==='walk'&&UI.hsOn&&(jet?h[0]==='jetty':(h[0]===z||(h[0]==='deck'&&z==='sun'&&pos.y>5)||(h[0]==='sun'&&z==='deck'&&pos.x>1.4)));
+  if(on){const d=h.w.distanceTo(camera.position);v.copy(h.w).project(camera);on=d<7.5&&d>.5&&v.z<1&&Math.abs(v.x)<.95&&Math.abs(v.y)<.92;if(on)UI.place(i,(v.x*.5+.5)*innerWidth,(-v.y*.5+.5)*innerHeight,Math.max(.75,1.15-d*.06))}UI.showHS(i,on)})}
+
+/* ---------- loop ---------- */
+let bob=0;
+function step(dt){
+  if(mode==='tour'){if(!tourPaused){const e=Math.min(1,Math.min(tourT*60+.15,(1-tourT)*50+.12));tourT=Math.min(1,tourT+dt/TLEN*e)}
+    const a=tourAt(tourT);pos.set(a.p.x,a.p.y);const k=1-Math.exp(-dt*5);vyaw+=wrap(a.yaw-vyaw)*k;vpitch+=(a.pitch-vpitch)*k;
+    let c=CAP[0];for(const q of CAP)if(tourT>=q[0])c=q;UI.caption(c[1],c[2],tourT);if(tourT>=1&&!tourPaused){exitTour()}}
+  else if(mode==='walk'){
+    let f=(key.f||0)-(key.b||0)+joy.y,s=(key.r||0)-(key.l||0)+joy.x;const l=Math.hypot(f,s);if(l>1){f/=l;s/=l}
+    const sp=(run?2.0:1.15)/S*1.15;const tx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*sp,ty=(Math.cos(yaw)*f+Math.sin(yaw)*s)*sp;
+    const k=1-Math.exp(-dt*(l>.01?8:10));vel.x+=(tx-vel.x)*k;vel.y+=(ty-vel.y)*k;
+    const n=Math.max(1,Math.ceil(vel.length()*dt/.04));for(let i=0;i<n;i++){const dx=vel.x*dt/n,dy=vel.y*dt/n;if(free(pos.x+dx,pos.y+dy)){pos.x+=dx;pos.y+=dy}else if(free(pos.x+dx,pos.y))pos.x+=dx,vel.y*=.5;else if(free(pos.x,pos.y+dy))pos.y+=dy,vel.x*=.5;else vel.multiplyScalar(.3)}
+    const q=1-Math.exp(-dt*32);vyaw+=wrap(yaw-vyaw)*q;vpitch+=(pitch-vpitch)*q}
+  else{const t=G.uTime.value;vyaw=.02+.05*Math.sin(t*.12);vpitch=-.03;pos.set(.05,-6.25+.2*Math.sin(t*.1))}
+}
+function apply(dt){
+  const sp=mode==='walk'?vel.length():mode==='tour'&&!tourPaused?.35:0;bob+=dt*sp*7.2;
+  camera.position.copy(V(pos.x,pos.y,0));camera.position.y=EYE+Math.sin(bob)*.011*Math.min(1,sp*1.6);
+  camera.rotation.set(vpitch,vyaw,0,'YXZ');const fov=(camera.aspect<1?74:64)-zoom;if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix()}
+  const z=zoneAt(pos.x,pos.y),E=EX[z],k=TEST?1:1-Math.exp(-dt*1.9);ev*=Math.pow(E.ev/ev,k);outK*=Math.pow(E.out/outK,k);G.uOut.value=outK;inK*=Math.pow((E.in||1)/inK,k);G.uIn.value=inK;
+  mirrors[0].visible=z==='bath';mirrors[1].visible=z==='bed'||z==='deck';for(const o of inner)o.renderOrder=o.userData.z===(z==='bed'||z==='bath'?z:'out')?0:1;camera.updateMatrixWorld();
+  G.uCamOut.value=z==='bed'||z==='bath'?0:1;Sound.zone(z);drawHS(z);return z}
+let frame=0;function render(){frame++;renderer.info.reset();G.uEV.value=ev;nb.cull(camera,lite?15:-1);renderer.render(scene,camera)}
+let last=0,sdt=.0167;
+function loop(now){requestAnimationFrame(loop);const ms=last?now-last:16.7;last=now;govern(ms);const raw=Math.min(.1,ms/1000);sdt+=(raw-sdt)*.35;const dt=raw>.05?raw:sdt;G.uTime.value+=dt;step(dt);apply(dt);render()}
+
+/* ---------- ui wiring ---------- */
+UI.wire({tour:()=>{startTour(0);Sound.start()},walk:()=>{mode='walk';pos.set(.06,-4.3);yaw=pitch=vyaw=0;pitch=vpitch=-.03;UI.mode('walk');Sound.start()},pause:pauseTour,exit:exitTour,
+  reset:()=>{if(mode==='tour'){startTour(0);return}pos.set(.06,-4.3);yaw=vyaw=0;pitch=vpitch=-.03;zoom=0;vel.set(0,0);mode='walk';UI.mode('walk')},home:()=>{mode='idle';UI.mode('idle');document.exitPointerLock?.()},
+  go:(x,y,a)=>{UI.flash();setTimeout(()=>{pos.set(x,y);yaw=vyaw=a;pitch=vpitch=-.05;vel.set(0,0);mode='walk';UI.mode('walk')},260)},sound:()=>Sound.toggle(),full:()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{})},joy:(x,y)=>joy.set(x,y),touch:isTouch});
+window.__v={resize,govern,get scale(){return scale},get lite(){return lite},PROBE,scene,camera,renderer,V,free,zoneAt,EX,G,HS,get mode(){return mode},get pos(){return pos},get tourT(){return tourT},key,
+  startTour,exitTour,pauseTour,step:(dt)=>{step(dt);apply(dt)},mats,
+  shot(x,y,a,p,fov){mode='walk';pos.set(x,y);yaw=vyaw=a;pitch=vpitch=p||0;vel.set(0,0);apply(.016);if(fov){camera.fov=fov;camera.updateProjectionMatrix()}render()},
+  shotAt(u){const a=tourAt(u);mode='walk';pos.set(a.p.x,a.p.y);yaw=vyaw=a.yaw;pitch=vpitch=a.pitch;apply(.016);render()},setEV(z,e,o){EX[z]={ev:e,out:o}}};
+build().then(()=>{window.__ready=true;if(TEST){step(.016);apply(.016);render()}else requestAnimationFrame(loop);UI.ready()}).catch(e=>{console.error(e);UI.fail(e)});
