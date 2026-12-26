@@ -110,7 +110,7 @@ const pick=()=>{const u={};for(const k of['uTime','uSun','uEV','uOut','uIn','uLi
 /* ---------- sea & sky ---------- */
 const SEA=-1.75*S;
 function buildSea(){
-  const nr=isTouch?56:96,na=isTouch?96:160,p=[],ix=[];p.push(0,0,0);for(let i=1;i<=nr;i++){const t=i/nr,r=t<.85?62*Math.pow(t/.85,1.35):62*Math.pow(1200/62,(t-.85)/.15);for(let j=0;j<na;j++){const a=j/na*Math.PI*2;p.push(Math.cos(a)*r,0,Math.sin(a)*r)}}
+  const nr=isTouch||WEAK?60:96,na=isTouch||WEAK?104:160,p=[],ix=[];p.push(0,0,0);for(let i=1;i<=nr;i++){const t=i/nr,r=t<.85?62*Math.pow(t/.85,1.35):62*Math.pow(1200/62,(t-.85)/.15);for(let j=0;j<na;j++){const a=j/na*Math.PI*2;p.push(Math.cos(a)*r,0,Math.sin(a)*r)}}
   for(let j=0;j<na;j++)ix.push(0,1+(j+1)%na,1+j);for(let i=0;i<nr-1;i++)for(let j=0;j<na;j++){const a=1+i*na+j,b=1+i*na+(j+1)%na;ix.push(a,b,a+na,b,b+na,a+na)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);
   const o=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:G,vertexShader:SEA_V,fragmentShader:SEA_F}));o.position.y=SEA;o.renderOrder=8;o.frustumCulled=false;scene.add(o);return o}
@@ -152,16 +152,24 @@ async function build(){
   const black=new THREE.ShaderMaterial({vertexShader:'void main(){gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);}',fragmentShader:'void main(){gl_FragColor=vec4(.02,.02,.02,1.);}'});
 nb=await buildNeighbours(scene,extParts,{S,thatch:tm,makeMat,black,low:isTouch});tick();
   const RS={name:'M',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null}},vertexShader:`uniform mat4 textureMatrix;varying vec4 q;void main(){q=textureMatrix*vec4(position,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform vec3 color;uniform sampler2D tDiffuse;varying vec4 q;void main(){gl_FragColor=vec4(texture2DProj(tDiffuse,q).rgb*vec3(.95,.965,.955),1.);}`};
-  const mk=(w,h,p,tw,thh)=>{const r=new Reflector(new THREE.PlaneGeometry(w,h),{textureWidth:tw,textureHeight:thh,clipBias:.002,shader:RS,multisample:isTouch?0:2});r.rotation.y=-Math.PI/2;r.position.copy(p);r.userData.nomask=true;scene.add(r);mirrors.push(r);return r};
+  const mk=(w,h,p,tw,thh)=>{const r=new Reflector(new THREE.PlaneGeometry(w,h),{textureWidth:tw,textureHeight:thh,clipBias:.002,shader:RS,multisample:isTouch||WEAK?0:2});const rt=r.getRenderTarget();rt.texture.type=THREE.UnsignedByteType;rt.scissorTest=true;r.rotation.y=-Math.PI/2;r.position.copy(p);r.userData.nomask=true;scene.add(r);mirrors.push(r);return r};
   const lo=isTouch||scale<1;mk(1.57*S,.445*S,V(3.682,-.46,1.1225),lo?768:1024,lo?432:576);mk(.592*S,1.862*S,V(1.969,2.07,1.0),lo?512:768,lo?320:512);
-  // a mirror redraws the room, so it leaves out what it cannot show
-  mirrors.forEach((r,i)=>{const f=r.onBeforeRender,h=inner.filter(o=>o.userData.z===(i?'bath':'none'));r.onBeforeRender=(a,b,c)=>{if(lite&&frame%3)return;nb.show(false);for(const o of h)o.visible=false;f.call(r,a,b,c);for(const o of h)o.visible=true;nb.show(true)}});
+  // a mirror redraws the room, so it skips what it cannot show and draws only the rectangle that is on screen
+  const q=new THREE.Vector4();
+  mirrors.forEach((r,i)=>{const f=r.onBeforeRender,h=inner.filter(o=>o.userData.z===(i?'bath':'none')),rt=r.getRenderTarget(),W=rt.width,H=rt.height,g=r.geometry.parameters,half=isTouch||WEAK,mg=half?.05:.004;let drawn=false;
+    r.onBeforeRender=(a,b,c)=>{if(drawn&&((lite&&frame%3)||(half&&(frame+i)%2)))return;
+      let x0=1,x1=0,y0=1,y1=0;for(let k=0;k<4;k++){q.set((k&1?.5:-.5)*g.width,(k&2?.5:-.5)*g.height,0,1).applyMatrix4(r.matrixWorld).applyMatrix4(c.matrixWorldInverse).applyMatrix4(c.projectionMatrix);
+        if(q.w<.02){x0=y0=0;x1=y1=1;break}const u=.5-.5*q.x/q.w,v=.5+.5*q.y/q.w;x0=Math.min(x0,u);x1=Math.max(x1,u);y0=Math.min(y0,v);y1=Math.max(y1,v)}
+      x0=Math.floor(Math.max(0,x0-mg)*W);y0=Math.floor(Math.max(0,y0-mg)*H);x1=Math.ceil(Math.min(1,x1+mg)*W);y1=Math.ceil(Math.min(1,y1+mg)*H);if(x1<=x0||y1<=y0)return;
+      rt.scissor.set(x0,y0,x1-x0,y1-y0);nb.show(false);for(const o of h)o.visible=false;f.call(r,a,b,c);for(const o of h)o.visible=true;nb.show(true);drawn=true}});
   UI.progress(.95,'Catching the light');await pause_();
   scene.updateMatrixWorld(true);waterMask();probes();tick();
   resize();await renderer.compileAsync(scene,camera);
-  // draw every room behind the loading screen: nothing stutters later, and it shows how sharp this graphics card can go at 60 fps
-  const keep=[pos.x,pos.y],cost=[];if(!TEST){for(const [x,y,a] of [[0,-6.3,0],[0,-4.3,0],[0,1.3,0],[.1,4.6,3.14],[2.4,1,-1.3],[2.6,.4,-2.6],[-.3,6.6,3],[2.8,5.7,-1.8]]){mode='walk';pos.set(x,y);yaw=vyaw=a;apply(.016);const c=frameCost();cost.push(c>1500||cost.at(-1)>120?c:Math.min(frameCost(),frameCost()));await pause_()}
-    cost.sort((a,b)=>a-b);const worst=cost[6],fix=1.2;window.__cost=cost.map(v=>+v.toFixed(1));scale=Math.max(.5,Math.min(1,scale*Math.sqrt(Math.max(12.2-fix,1)/Math.max(worst-fix,.3))));if(scale>.95)scale=1;resize()}
+  // draw every room behind the loading screen: nothing stutters later, and two picture sizes show how sharp this graphics card can go at 60 fps
+  const keep=[pos.x,pos.y];if(!TEST){const rooms=[[0,-6.3,0],[0,-4.3,0],[0,1.3,0],[.1,4.6,3.14],[2.4,1,-1.3],[2.6,.4,-2.6],[-.3,6.6,3],[2.8,5.7,-1.8]],s1=scale,s2=s1*.6,full=innerWidth*innerHeight*Math.min(devicePixelRatio||1,1.5)**2;
+    const go=async s=>{scale=s;resize();const o=[];for(const [x,y,a] of rooms){mode='walk';pos.set(x,y);yaw=vyaw=a;apply(.016);const c=frameCost();if(c>1500||o.at(-1)>120){o.push(c);continue}const t=[frameCost(),frameCost(),frameCost(),frameCost()].sort((a,b)=>a-b);o.push((t[1]+t[2])/2);await pause_()}return o};
+    const A1=await go(s1);if(A1[1]>120)scale=.5;else{const A2=await go(s2),d=full*(s1*s1-s2*s2);const best=rooms.map((_,i)=>{const per=Math.max((A1[i]-A2[i])/d,1e-7),fix=Math.max(A1[i]-per*full*s1*s1,.3);return Math.sqrt(Math.max(13.2-fix,1)/(per*full))}).sort((a,b)=>a-b);
+      scale=Math.max(.5,Math.min(1,best[1]));if(scale>.95)scale=1;window.__cost=[A1,A2].map(a=>a.map(v=>+v.toFixed(1)))}resize()}
   mode='idle';yaw=vyaw=0;pos.set(...keep);tick();UI.progress(1,'Ready')}
 function probes(){ // what each room reflects
   const vis=[];scene.traverse(o=>{if(o.isMesh&&(mirrors.includes(o)||glassMats.includes(o.material))&&o.visible){o.visible=false;vis.push(o)}});
