@@ -17,6 +17,8 @@ const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-per
 renderer.toneMapping=THREE.NoToneMapping;renderer.outputColorSpace=THREE.LinearSRGBColorSpace;   // the materials do both
 renderer.info.autoReset=false;
 document.getElementById('view').appendChild(renderer.domElement);
+const GPU=(()=>{try{const gl=renderer.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info');return x?gl.getParameter(x.UNMASKED_RENDERER_WEBGL):''}catch{return''}})();window.__gpu=GPU;
+const WEAK=/Intel|MX ?\d|GT ?\d{3}|GTX? ?[79]\d\dM|Vega|Radeon\(TM\) (R\d|Graphics)|Mali|Adreno [3-6]/i.test(GPU);
 const scene=new THREE.Scene();scene.matrixWorldAutoUpdate=false;
 const camera=new THREE.PerspectiveCamera(66,1,.06,1400);
 const EYE=1.55;
@@ -37,7 +39,7 @@ async function checkAlpha(o){ // a few browsers return colours already multiplie
     g.bindTexture(g.TEXTURE_2D,t);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,b);g.bindFramebuffer(g.FRAMEBUFFER,f);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,t,0);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,p);
     g.bindFramebuffer(g.FRAMEBUFFER,null);g.deleteFramebuffer(f);g.deleteTexture(t);renderer.resetState();PREMUL=p[0]<140;window.__premul=[...p]}catch(e){}}
 async function loadTextures(){
-  const an=Math.min(isTouch?4:8,renderer.capabilities.getMaxAnisotropy());
+  const an=Math.min(isTouch||WEAK?4:8,renderer.capabilities.getMaxAnisotropy());
   const small=isTouch&&Math.min(screen.width,screen.height)<800;
   const o={colorSpaceConversion:'none',premultiplyAlpha:'none'};
   await checkAlpha(o);
@@ -157,8 +159,9 @@ nb=await buildNeighbours(scene,extParts,{S,thatch:tm,makeMat,black,low:isTouch})
   UI.progress(.95,'Catching the light');await pause_();
   scene.updateMatrixWorld(true);waterMask();probes();tick();
   resize();await renderer.compileAsync(scene,camera);
-  // draw every room once behind the loading screen, so nothing stutters later
-  const keep=[pos.x,pos.y];if(!TEST)for(const [x,y,a] of [[0,-4.3,0],[0,1.3,0],[.1,4.6,3.14],[2.4,1,-1.3],[2.6,.4,-2.6],[0,5.6,0],[2.8,5.7,-1.8]]){mode='walk';pos.set(x,y);yaw=vyaw=a;apply(.016);render();await pause_()}
+  // draw every room behind the loading screen: nothing stutters later, and it shows how sharp this graphics card can go at 60 fps
+  const keep=[pos.x,pos.y],cost=[];if(!TEST){for(const [x,y,a] of [[0,-6.3,0],[0,-4.3,0],[0,1.3,0],[.1,4.6,3.14],[2.4,1,-1.3],[2.6,.4,-2.6],[-.3,6.6,3],[2.8,5.7,-1.8]]){mode='walk';pos.set(x,y);yaw=vyaw=a;apply(.016);const c=frameCost();cost.push(c>1500||cost.at(-1)>120?c:Math.min(frameCost(),frameCost()));await pause_()}
+    cost.sort((a,b)=>a-b);const worst=cost[6],fix=1.2;window.__cost=cost.map(v=>+v.toFixed(1));scale=Math.max(.5,Math.min(1,scale*Math.sqrt(Math.max(12.2-fix,1)/Math.max(worst-fix,.3))));if(scale>.95)scale=1;resize()}
   mode='idle';yaw=vyaw=0;pos.set(...keep);tick();UI.progress(1,'Ready')}
 function probes(){ // what each room reflects
   const vis=[];scene.traverse(o=>{if(o.isMesh&&(mirrors.includes(o)||glassMats.includes(o.material))&&o.visible){o.visible=false;vis.push(o)}});
@@ -169,16 +172,16 @@ function probes(){ // what each room reflects
   G.uLin.value=0;vis.forEach(o=>o.visible=true)}
 
 /* ---------- picture size : follows the graphics card, so walking stays smooth ---------- */
-let scale=1,cap=1;
-try{const gl=renderer.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info'),n=x?gl.getParameter(x.UNMASKED_RENDERER_WEBGL):'';if(/Intel|MX ?\d|GT ?\d{3}|GTX? ?[79]\d\dM|Vega|Radeon\(TM\) (R\d|Graphics)|Mali|Adreno [3-6]/i.test(n)&&!TEST)scale=.8;window.__gpu=n}catch{}
+let scale=WEAK&&!TEST?.8:1,cap=1;
 function resize(){const w=innerWidth,h=innerHeight,base=Math.min(devicePixelRatio||1,isTouch?1.5:1.5);renderer.setPixelRatio(TEST?1:base*scale);renderer.setSize(w,h);renderer.getDrawingBufferSize(G.uRes.value);camera.aspect=w/h;camera.fov=w/h<1?74:64;camera.updateProjectionMatrix()}
 addEventListener('resize',resize);
+const PX=new Uint8Array(4);function frameCost(){const gl=renderer.getContext(),t=performance.now();render();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,PX);return performance.now()-t}   // true cost of one frame, ms
 let good=0,bad=0,lite=false,span=0,rest=0;const win=[],best=[];
 function govern(ms){ // called with every real frame time; works on the median, so a single hiccup changes nothing
   if(document.hidden||ms>3000){win.length=0;span=0;return}if((rest-=ms)>0)return;win.push(ms);span+=ms;if(span<900||win.length<4)return;
   const a=[...win].sort((x,y)=>x-y)[win.length>>1];win.length=0;span=0;best.push(a);if(best.length>30)best.shift();
   const goal=Math.min(17,Math.max(6.5,Math.min(...best)));            // the screen's own pace, 60 Hz or faster
-  if(a>goal*1.25&&a>17.5){good=0;if(scale>.5){cap=Math.min(cap,scale);scale=Math.max(.5,scale*Math.max(.72,Math.sqrt(goal*1.02/a)));rest=600;resize()}else if(++bad>2)lite=true}
+  if(a>goal*1.25&&a>17.5){good=0;if(frameCost()<goal*.6){rest=4000;return}if(scale>.5){cap=Math.min(cap,scale);scale=Math.max(.5,scale*Math.max(.82,Math.sqrt(goal*1.02/a)));rest=600;resize()}else if(++bad>2)lite=true}
   else{bad=0;if(++good>9&&scale<cap*.94){scale=Math.min(cap*.94,scale*1.1);good=0;rest=600;resize()}}}
 
 /* phone-like auto exposure, by where the visitor stands */
