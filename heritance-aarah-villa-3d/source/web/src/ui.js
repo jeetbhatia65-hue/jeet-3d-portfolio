@@ -6,7 +6,7 @@ const PLACES=[['Jetty',.06,-4.3,0],['Bedroom',-1.15,1.6,-.65],['Day bed',-.95,3.
 export const UI={hsOn:true,
  progress(p,t){$('#bar i').style.transform=`scaleX(${Math.min(1,p)})`;$('#pct').textContent=Math.round(Math.min(1,p)*100)+'%';if(t)$('#ltxt').textContent=t},
  ready(){document.body.classList.add('ready');setTimeout(()=>$('#load').remove(),1600)},
- fail(e){$('#ltxt').textContent='This browser could not start the 3D view. Please update it, or switch on hardware acceleration.';$('#pct').textContent=''},
+ fail(e){$('#ltxt').textContent='This browser cannot show live 3D. Please open the link on a phone or another computer, or switch on hardware acceleration in the browser settings.';$('#pct').innerHTML=document.querySelector('#home .mk').outerHTML;$('#bar').remove();if(window.FILES)$('#load').classList.add('pic')},
  mode(m){document.body.dataset.mode=m;if(m!=='walk')this.info();if(m==='walk'&&!this.seen){this.seen=1;$('#hint').classList.add('on');setTimeout(()=>$('#hint').classList.remove('on'),6500)}},
  paused(p){$('#bPause').innerHTML=ic(p?'tour':'pause')+`<span>${p?'Resume':'Pause'}</span>`},
  caption(a,b,u){const c=$('#cap');if(a===undefined){c.classList.remove('on');return}if(c.dataset.k!==a){c.dataset.k=a;c.classList.remove('on');clearTimeout(this.ct);this.ct=setTimeout(()=>{c.querySelector('b').textContent=a;c.querySelector('span').textContent=b;c.classList.add('on')},350)}$('#tp i').style.transform=`scaleX(${u})`},

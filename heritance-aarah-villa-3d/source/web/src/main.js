@@ -14,7 +14,7 @@ const isTouch=matchMedia('(pointer:coarse)').matches||Q.has('touch');
 const VIEW={dusk:/sunset|dusk/i.test(Q.get('view')||''),hm:/honeymoon/i.test(Q.get('view')||'')};       // ?view=sunset,honeymoon opens the page that way
 const SUNS=[new THREE.Vector3(.36,.969,.80).normalize(),new THREE.Vector3(...DUSK.sun).normalize()],SUN=SUNS[+VIEW.dusk].clone();   // direction to the sun, as in the two sky photographs
 const TEST=Q.has('test');
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:TEST,stencil:false});
+const renderer=(()=>{try{return new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:TEST,stencil:false})}catch(e){UI.fail(e);throw e}})();
 renderer.toneMapping=THREE.NoToneMapping;renderer.outputColorSpace=THREE.LinearSRGBColorSpace;   // the materials do both
 renderer.info.autoReset=false;
 document.getElementById('view').appendChild(renderer.domElement);
