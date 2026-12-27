@@ -12,7 +12,7 @@ sid(3.78,4.97,2.40,2.44,-.2,1.45)
 # white outer walls of bedroom
 for r in((2.14,2.20,3.92,5.17,0,2.16),(-1.77,-.24,.29,.33,0,2.4),(.43,.92,.29,.33,0,2.4),(-.24,.43,.29,.33,1.66,2.4),(-2.38,-2.36,2.2,4.16,-.1,1.58),(-1.80,-1.77,.29,2.23,-.1,2.2),(-1.80,-1.77,4.14,5.17,-.1,2.2),(-1.8,-1.2,5.17,5.2,0,2.2),(1.36,2.20,5.17,5.2,0,2.16),(-1.2,1.36,5.17,5.2,2.05,2.4),(2.14,2.2,2.38,3.92,2.05,2.16)): wall(*r,'stucco',X)
 box(2.20,2.215,4.71,4.75,0,2.3,'beam',X)
-box(-.62,-.55,.27,.29,1.42,1.52,'bronze',X);cyl((-1.80,6,0),(-1.8,6,0.01),.001,'dark',X)
+box(-.62,-.55,.245,.29,1.42,1.52,'bronze',X);box(-.612,-.558,.252,.286,1.4185,1.4205,'lampout',X,b=0);box(-.612,-.558,.252,.286,1.5195,1.5215,'lampout',X,b=0);cyl((-1.80,6,0),(-1.8,6,0.01),.001,'dark',X)
 # outside alcove screen wall
 sid(-2.50,-2.45,2.2,5.1,-.05,1.65)
 # floor structure / skirts
@@ -57,7 +57,7 @@ for z in(.05,.60,1.34): box(4.88,4.91,2.46,5.84,z,z+.05,'fin',X)
 box(4.89,4.97,5.78,5.88,-.1,1.44,'fin',X)
 # posts and roof timber
 XC=.15
-for x in(-1.35,1.65): box(x-.075,x+.075,6.93,7.08,0,2.62,'beam',X,b=.006,col=True);box(x+.075,x+.12,6.97,7.04,1.55,1.68,'bronze',X)
+for x in(-1.35,1.65): box(x-.075,x+.075,6.93,7.08,0,2.62,'beam',X,b=.006,col=True);box(x+.075,x+.12,6.97,7.04,1.55,1.68,'bronze',X);box(x+.081,x+.114,6.976,7.034,1.5485,1.5505,'lampout',X,b=0);box(x+.081,x+.114,6.976,7.034,1.6795,1.6815,'lampout',X,b=0)
 def roof(xc,hw,y0,y1,ze,zr,hip0=None,th=.16,m='thatch',under='aqua',sp=.40,uy0=None,uy1=None,yl=None,main=False,yl2=None):
     yl=yl or y1
     ry0=hip0 if hip0 is not None else y0
@@ -183,16 +183,30 @@ for a in(0,1):
     c,s=math.cos(a*math.pi/2+.4),math.sin(a*math.pi/2+.4);beam((tcx-.20*c,tcy-.20*s,.03),(tcx+.20*c,tcy+.20*s,.03),.05,.05,'teak',Y);beam((tcx-.20*c,tcy-.20*s,.48),(tcx+.20*c,tcy+.20*s,.48),.05,.04,'teak',Y)
 box(tcx-.10,tcx-.01,tcy+.02,tcy+.11,.543,.565,'blackplastic',Y,b=.004,M=T(tcx,tcy,0,20)@T(-tcx,-tcy,0));COL.append([.87*S,1.47*S,6.12*S,6.72*S])
 def dchair(cx,cy,rz):
-    M=T(cx,cy,0,rz);k=dict(M=M)
-    for x in(-.19,.19):
-        box(x-.016,x+.016,-.19,-.158,0,.445,'rattan',Y,b=.004,grain=2,**k);p=M@Vector((x,.17,0));q=M@Vector((x,.215,.66));beam(p,q,.033,.033,'rattan',Y)
-        beam(M@Vector((x,-.19,.455)),M@Vector((x,.20,.475)),.045,.028,'rattan',Y,b=.006)
-        for y in(-.174,.17): cyl(M@Vector((x,y,0)),M@Vector((x,y,.02)),.0165,'chrome',Y,seg=10)
-    box(-.19,.19,-.19,.19,.275,.32,'rattan',Y,b=.008,**k)
-    def bk(u,v): x=(u-.5)*.385;z=.36+.30*v;y=.188+.075*(z-.32)/.34+.018*(1-(2*u-1)**2);return x,y,z,x*S,z*S
-    grid(bk,14,10,'rattan',Y,M=M);grid(lambda u,v:tuple(a+b for a,b in zip(bk(1-u,v),(0,.02,0,0,0))),14,10,'rattan',Y,M=M)
-    beam(M@Vector((-.2,.265,.66)),M@Vector((.2,.265,.66)),.04,.03,'rattan',Y,b=.008)
-    soft(-.18,.18,-.185,.17,.318,.36,'taupe',Y,r=.018,puff=.008,wr=.002,M=M)
+    """woven dining chair: arms run into the front legs, curved leaning back with rolled edge"""
+    M=T(cx,cy,0,rz);w=.197
+    for sx in(-1,1):
+        x=sx*w
+        arm=arc((x*1.005,.232,.482),(x,-.192,.470),(x,-.182,.0),.045,6);n=len(arm);aw=[.050]*2+[.050-.012*k/(n-3) for k in range(n-2)];ah=[.024]*2+[.024+.012*k/(n-3) for k in range(n-2)]
+        P=[];Wd=[];Hd=[]
+        for k in range(n-1):
+            m_=4 if (arm[k+1]-arm[k]).length>.08 else 1
+            for q in range(m_): t=q/m_;P.append(arm[k].lerp(arm[k+1],t));Wd.append(aw[k]*(1-t)+aw[k+1]*t);Hd.append(ah[k]*(1-t)+ah[k+1]*t)
+        P.append(arm[-1]+Vector((0,0,.022)));Wd.append(.036);Hd.append(.034)
+        sweep([M@p for p in P],Wd,Hd,'rattan',Y,r=.009,side=M.to_3x3()@Vector((1,0,0)))
+        leg=[(x*1.03,.262,.022),(x*1.0,.222,.18),(x*.99,.206,.32),(x*.99,.216,.42),(x*.985,.250,.56),(x*.975,.276,.640)]
+        sweep([M@Vector(p) for p in leg],[.034,.036,.038,.036,.032,.026],[.032,.034,.036,.034,.028,.022],'rattan',Y,r=.009,side=M.to_3x3()@Vector((1,0,0)))
+        for y,xx in((-.182,x),(.262,x*1.03)): cyl(M@Vector((xx,y,0)),M@Vector((xx,y,.024)),.0135,'silver',Y,seg=14)
+    # seat frame with rounded skirt
+    q=.178;sk=[(-q,-.186),(q,-.186),(q,.196),(-q,.196)]
+    for a,b in((0,1),(1,2),(2,3),(3,0)): A,B_=Vector((*sk[a],.292)),Vector((*sk[b],.292));sweep([M@(A.lerp(B_,t/4)) for t in range(5)],.066,.026,'rattan',Y,r=.008,side=(0,0,1))
+    grid(lambda u,v:((u-.5)*2*q,-.18+.37*v,.312,(u-.5)*2*q*S,v*.37*S),6,6,'rattan',Y,M=M)
+    def bk(u,v,o=0):
+        a=2*u-1;b=2*v-1;r_=max(1,(abs(a)**10+max(0,b)**10)**.1);x=a/r_*.202*(1-.03*v);z=.345+.318*(b/(r_ if b>0 else 1)*.5+.5)-.006*a*a*v;y=.206+.080*v**1.25+.030*(1-a*a)*(.55+.45*v)+o;return x,y,z,x*S,z*S
+    grid(lambda u,v:bk(1-u,v,.013),22,16,'rattan',Y,M=M);grid(lambda u,v:bk(u,v,-.013),22,16,'rattan',Y,M=M)
+    rim=[bk(0,k/10) for k in range(11)]+[bk(k/18,1) for k in range(1,19)]+[bk(1,1-k/10) for k in range(1,11)]+[bk(1-k/18,0) for k in range(1,18)]
+    tube([M@Vector(p[:3]) for p in rim],.0140,'rattan',Y,seg=10,closed=True)
+    soft(-.172,.172,-.186,.182,.312,.362,'seatgrey',Y,r=.020,puff=.010,wr=.003,M=M)
     c=M@Vector((0,0,0));COL.append([(c.x-.2)*S,(c.x+.2)*S,(c.y-.2)*S,(c.y+.2)*S])
 dchair(.88,6.0,174);dchair(1.36,6.02,187)
 # loungers

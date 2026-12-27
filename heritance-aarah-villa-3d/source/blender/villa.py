@@ -151,6 +151,7 @@ for i in range(3): box(.135+i*.075,.195+i*.075,2.146,2.152,.612,.658,'blackmetal
 box(.03,.17,1.78,1.90,.56,.563,'paper',F_,b=0,M=T(.1,1.84,0,-8)@T(-.1,-1.84,0));box(.22,.40,1.92,2.08,.56,.578,'blackleather',F_,M=T(.3,2,0,6)@T(-.3,-2,0))
 box(.235,.32,1.80,1.85,.56,.566,'paper',F_,b=0,M=T(.28,1.82,0,14)@T(-.28,-1.82,0))
 # desk lamp
+lathe([(1e-4,0),(.0185,0),(1e-4,.001)],'lampout',F_,M=T(.222,2.04,.858,0,0,198)@T(0,0,.03),seg=16)
 lathe([(1e-4,0),(.052,0),(.054,.004),(.052,.012),(1e-4,.013)],'brass',F_,M=T(.08,2.04,.56),seg=40)
 cyl((.08,2.04,.57),(.08,2.04,.845),.0055,'brass',F_);cyl((.04,2.04,.842),(.225,2.04,.842),.0055,'brass',F_)
 lathe([(.022,0),(.040,.09),(.038,.09),(.02,.004)],'brass',F_,M=T(.222,2.04,.858,0,0,198),seg=32)
@@ -255,12 +256,13 @@ lathe([(1e-4,.40),(.135,.40),(.145,.405),(.145,.42),(.135,.425),(1e-4,.42)],'dar
 for i in range(3):
     a=i*2.094+.5;beam((tx+.10*math.cos(a),ty+.10*math.sin(a),.40),(tx+.10*math.cos(a+.6),ty+.10*math.sin(a+.6),0),.05,.02,'dark',F_)
 lathe([(1e-4,.205),(.085,.205),(.085,.22),(1e-4,.22)],'dark',F_,M=T(tx,ty,0),seg=30)
-lathe([(1e-4,.428),(.06,.428),(.098,.44),(.10,.442),(.06,.434),(1e-4,.434)],'greenplate',F_,M=T(tx,ty,0),seg=40);COL.append([(tx-.1)*S,(tx+.1)*S,(ty-.1)*S,(ty+.1)*S])
-def ball(x,y,z,r,m,sq=1,at=F_): lathe([(max(1e-4,r*math.sin(i/10*math.pi)),-r*sq*math.cos(i/10*math.pi)) for i in range(11)],m,at,M=T(x,y,z,random.random()*90,random.random()*30),seg=18,ang=80)
-ball(tx-.03,ty+.02,.476,.036,'orange');ball(tx+.035,ty+.035,.478,.040,'dragon',1.15);ball(tx-.005,ty-.03,.468,.03,'orange');ball(tx+.0,ty+.055,.47,.028,'apple')
-for k in range(12): a=k*.52;ball(tx+.045+.012*math.cos(a*3),ty-.012+.03*math.sin(a),.455+.004*(k%4),.0095,'grape')
-tube([(tx-.06+.012*i,ty-.066-.012*math.sin(i/9*3.14),.452+.004*math.sin(i/9*3.14)) for i in range(10)],.0135,'banana',F_)
-grid(lambda u,v:(tx-.11+.10*u,ty+.02+.10*v,.444+.02*math.sin(u*3+v*4)+.012*nz(u*4,v*4,1)),10,10,'whitelinen',F_)
+lathe([(1e-4,.428),(.055,.428),(.085,.436),(.112,.452),(.1135,.4535),(.112,.4555),(.084,.4405),(.055,.4335),(1e-4,.4335)],'ceramic',F_,M=T(tx,ty,0),seg=48);COL.append([(tx-.1)*S,(tx+.1)*S,(ty-.1)*S,(ty+.1)*S])
+FC=lambda c,r:(c/3+.004,r/2+.006,1/3-.008,1/2-.012)
+scan('food_apple_01',900,'fruit',F_,T(tx+.030,ty+.034,.436,40,12,4),FC(0,0));scan('food_apple_01',900,'fruit',F_,T(tx-.050,ty+.012,.437,200,-9,16),FC(0,0),size=.082)
+scan('food_pomegranate_01',900,'fruit',F_,T(tx+.004,ty-.030,.434,75,14,-6),FC(2,0),size=.088);scan('food_kiwi_01',600,'fruit',F_,T(tx+.066,ty-.018,.452,30,86,0),FC(1,1),size=.066)
+scan('bananas',1500,'fruit',F_,T(tx-.012,ty+.012,.482,118,78,0),FC(1,0),part='bananas_c',size=.185)
+for k,(dx,dy,dz,a) in enumerate(((-.030,-.066,.4405,10),(-.062,-.040,.444,120),(.030,-.076,.443,220),(.006,-.072,.470,300))): scan('food_lychee_01',420,'fruit',F_,T(tx+dx,ty+dy,dz,a,20*k,10),FC(0,1),size=.040)
+scan('food_lime_01',500,'fruit',F_,T(tx+.058,ty+.004,.478,15,80,20),FC(2,1),size=.056)
 # armchair
 MA=T(-1.08,4.42,0,rz=-32)
 def AB(*r,m='dark',**k): box(*r,m,F_,M=MA,**k)
@@ -280,6 +282,7 @@ TB(-.05,.17,-.10,.02,.30,.405,m='speaker',b=.008);TB(-.045,.165,-.103,-.1,.305,.
 TB(-.12,.12,-.06,.06,.525,.535,m='blackplastic');TB(-.02,.02,-.01,.01,.53,.60,m='blackplastic')
 TB(-.352,.352,-.012,.004,.583,.986,m='blackplastic',b=.003);TB(-.25,.25,.0,.026,.60,.86,m='blackplastic',b=.012)
 emit([(-.346,-.0126,.594),(.346,-.0126,.594),(.346,-.0126,.980),(-.346,-.0126,.980)],[(0,1,2,3)],'tvscreen','glass',uv=[(0,0),(1,0),(1,1),(0,1)],M=MT);COL.append([1.05*S,2.0*S,3.95*S,5.0*S])
+for r in((-1.655,-1.64,1.15,5.0),(2.03,2.045,1.15,2.3)): wall(r[0],r[1],r[2],r[3],2.302,2.304,'lampout',B)
 # minibar items
 def bottle(x,y,z,h,r,m,cap,at=F_,neck=.3): lathe([(1e-4,0),(r*.92,0),(r,.01*h),(r,h*.58),(r*.8,h*.68),(r*neck,h*.78),(r*neck,h*.95),(1e-4,h*.95)],m,at,M=T(x,y,z),seg=24);cyl((x,y,z+h*.90),(x,y,z+h),r*neck*1.15,cap,F_,seg=16)
 for i,(x,c) in enumerate(((-.62,'white'),(-.70,'red'))): bottle(x,.63,1.135,.155,.024,'bottleglass',c,'glass',.35);cyl((x,.63,1.15),(x,.63,1.20),.0245,'paper',F_)

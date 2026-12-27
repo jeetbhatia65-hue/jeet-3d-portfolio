@@ -188,3 +188,58 @@ def simbox(name,m,atlas,c,sc=(1,1,1),uvs=1):
         k=int(I[p.index]);f=F[p.index]
         for l in p.loop_indices: a,b=U[p.index][f.index(ob.data.loops[l].vertex_index)];L.data[l].uv=(float(a)+(k%3)*X,float(b)+(k//3)*Y)
     ob['g']=2;return ob
+# ---------------- version 3 helpers
+def _rrect(w,h,r,n=3):
+    r=min(r,w/2-1e-4,h/2-1e-4);o=[]
+    for cx,cy,a0 in((w/2-r,h/2-r,0),(-w/2+r,h/2-r,90),(-w/2+r,-h/2+r,180),(w/2-r,-h/2+r,270)):
+        for k in range(n+1): a=math.radians(a0+90*k/n);o.append((cx+r*math.cos(a),cy+r*math.sin(a)))
+    return o
+def sweep(P,w,h,m,atlas,r=.008,side=None,caps=True,M=None,uvs=1):
+    """rounded-rectangle bar swept along P. w (along `side`) and h may be lists, one value per point"""
+    P=[Vector(p) for p in P];n=len(P);W=w if isinstance(w,(list,tuple)) else [w]*n;Hh=h if isinstance(h,(list,tuple)) else [h]*n;s0=Vector(side or (1,0,0)).normalized();V=[];F=[];UV=[];d=0;k=None
+    for i,p in enumerate(P):
+        t=(P[min(i+1,n-1)]-P[max(i-1,0)]).normalized();a=(s0-t*s0.dot(t)).normalized();b=t.cross(a);q=_rrect(W[i],Hh[i],r);k=len(q)
+        if i:d+=(p-P[i-1]).length
+        per=0
+        for j in range(k+1):
+            x,y=q[j%k]
+            if j: per+=math.dist(q[j%k],q[j-1])
+            V.append(p+a*x+b*y);UV.append((per*S*uvs,d*S*uvs))
+    for i in range(n-1):
+        for j in range(k): a=i*(k+1)+j;F.append((a,a+1,a+k+2,a+k+1))
+    if caps:
+        for i in(0,n-1): c=len(V);V.append(P[i]);UV.append((0,0));F+=[(c,i*(k+1)+j+(1 if i==0 else 0),i*(k+1)+j+(0 if i==0 else 1)) for j in range(k)]
+    ob=emit([tuple(v) for v in V],F,m,atlas,uv=UV,M=M,ang=50);bm=bmesh.new();bm.from_mesh(ob.data);bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=1e-5);bmesh.ops.recalc_face_normals(bm,faces=bm.faces);bm.to_mesh(ob.data);bm.free();return ob
+def arc(a,b,c,r,n=5):
+    """points of a path a-b-c whose corner b is rounded with radius r"""
+    a,b,c=Vector(a),Vector(b),Vector(c);u=(a-b).normalized();v=(c-b).normalized();p,q=b+u*r,b+v*r;return [a]+[(p*(1-t)**2+b*2*t*(1-t)+q*t*t) for t in[i/n for i in range(n+1)]]+[c]
+def _straight(v,sag=.045,cor=9.0):
+    """simulated cushions pull their sides in and flare at the corners: map the measured outline to a sewn cushion (slightly hollow sides, soft corners)"""
+    v=v.copy();X,Yy=np.abs(v[:,0]).max(),np.abs(v[:,1]).max();q=[v[:,0]/X,v[:,1]/Yy]
+    for it in range(2):
+        for a in(0,1):
+            u,w=q[a],q[1-a];aw=np.abs(w)/np.abs(w).max();c=np.linspace(0,1,15);pr=np.array([np.abs(u[(aw>=k-.055)&(aw<=k+.055)]).max() for k in c]);pr=np.convolve(np.pad(pr,1,mode='edge'),[.25,.5,.25],'valid')
+            f=(1-sag*(1-aw**2))/np.interp(aw,c,pr);k=np.abs(u)/np.maximum(np.interp(aw,c,pr),1e-6);q[a]=u*(1+(f-1)*np.clip(k,0,1)**1.6)
+    u,w=q[0]/np.abs(q[0]).max(),q[1]/np.abs(q[1]).max();r=(np.abs(u)**cor+np.abs(w)**cor)**(1/cor);k=np.where(r>1,1/np.maximum(r,1e-6),1);v[:,0]=u*k*X;v[:,1]=w*k*Yy;return v
+def spil(w,h,t,m,atlas,M,seed=0,uvfit=False,uvs=1):
+    a=w/h;n='bed1' if w>.58 else 'bed2' if w>.5 else 'lumb' if a>1.6 else 'sofa' if a>1.25 else 'sq';k=int(seed*10)%4;nm=f'{n}_{k%2+1}'
+    if nm+'s' not in _SM: z=np.load(f'/home/claude/b2/sim_{nm}.npz');_SM[nm+'s']=dict(v=_straight(z['v']),uv=z['uv'],f=z['f'])
+    e=np.ptp(_SM[nm+'s']['v'],axis=0)/S
+    return sim(nm+'s',m,atlas,M,(w*.97/e[0],h*.97/e[1],t*1.05/e[2]),uvfit=uvfit,uvs=uvs,flip=k>1)
+_IM={}
+def scan(name,tris,m,atlas,M,cell=(0,0,1,1),part=None,size=None):
+    """photo-scanned prop (Poly Haven, CC0): reduced, centred on its base, its texture placed in one cell of a shared sheet. M in plan units, size = largest side in metres"""
+    key=(name,tris,part)
+    if key not in _IM:
+        old=set(bpy.data.objects);bpy.ops.import_scene.gltf(filepath=f'/home/claude/dl/m/{name}.glb');new=[o for o in bpy.data.objects if o not in old];obs=[o for o in new if o.type=='MESH' and (part is None or part in o.name)]
+        bpy.context.view_layer.update();me_=[]
+        for o in obs:
+            md=o.modifiers.new('d','DECIMATE');tot=sum(len(p.vertices)-2 for p in o.data.polygons);md.ratio=min(1,tris/len(obs)/tot);dg=bpy.context.evaluated_depsgraph_get();e=o.evaluated_get(dg).to_mesh();e.transform(o.matrix_world)
+            uvl=e.uv_layers[0].data;me_.append(([tuple(v.co) for v in e.vertices],[tuple(p.vertices) for p in e.polygons],[[tuple(uvl[l].uv) for l in p.loop_indices] for p in e.polygons]))
+        V=[];F=[];U=[]
+        for v,f,u in me_: b=len(V);V+=v;F+=[tuple(b+i for i in q) for q in f];U+=u
+        V=np.array(V);c=(V.max(0)+V.min(0))/2;c[2]=V[:,2].min();V=V-c
+        for o in new: bpy.data.objects.remove(o,do_unlink=True)
+        _IM[key]=(V,F,U)
+    V,F,U=_IM[key];k=(size/np.ptp(V,axis=0).max() if size else 1)/S;x0,y0,cw,ch=cell
+    return emit([tuple(map(float,p*k)) for p in V],F,m,atlas,uv=[[(x0+(a%1.0001)*cw,y0+(b%1.0001)*ch) for a,b in q] for q in U],M=M,ang=180)

@@ -1,28 +1,32 @@
-# Heritance Aarah villa walkthrough, version 2: source
+# Heritance Aarah villa walkthrough, version 3: source
 
 Independent recreation measured from the reference video. Not an official resort site.
+Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
 
 ## Folders
-- `web/`: the viewer (Three.js). Run `npm install`, then `node build.mjs` to make the single offline `index.html`, or `node build.mjs --web <public address>` to make the hosted version in `dist/`.
+- `web/`: the viewer (Three.js). Run `npm install`, then `node build.mjs` to make `index.html`.
 - `blender/`: scripts that build the villa, simulate the fabrics and the sea, make the materials and bake the light. They use the fixed path `/home/claude`; change it to your own.
-- `build/`: `villa.blend`, compressed models (`villa.opt.glb`, `props.opt.glb`), colliders (`col.json`), tour route (`path.json`), light levels (`lm.json`).
-- `b2/`: finished textures and light maps (`tex/`), wave settings (`sea.json`).
+- `build/`: `villa.blend`, `hm.blend` (honeymoon props), compressed models (`villa.opt.glb`, `props.opt.glb`, `hm.bin`), colliders (`col.json`), tour route (`path.json`), light levels (`lm.json` day, `lm2.json` sunset).
+- `b2/`: finished textures and light maps (`tex/`), wave settings (`sea.json`), sunset sun position (`dusk.json`).
+- `material-maker/`: `resort_wicker.ptex`, the editable wicker material.
 
 ## Order to rebuild everything
-1. `tex.py`, `tex2.py`: materials from the photo scans (see Asset credits)
+1. `tex.py`, `tex2.py`, `tex3.py`, `crease.py`, `fruit.py`, `hmtex.py`: materials (see Asset credits)
 2. `sim.py`, `sim2.py`: cloth simulation for pillows, curtains, bed runner and loose covers
-3. `ocean.py`, `sky.py`: looping wave simulation, sky photograph
-4. `bake.py`, `uvisl.py`, `bake4.py` (once per light map), `lm2.py`: light
-5. `exp.py`, `pack.sh`, then `node build.mjs` in `web/`
+3. `ocean.py`, `sky.py`, `sky2.py`: looping wave simulation, day sky, sunset sky
+4. `bake.py`, `uvisl.py`, then `bake5.py` once per light map (add `dusk` for sunset), `lm2.py` (add `dusk`): light
+5. `hm.py`, `hmbake.py -- day`, `hmbake.py -- dusk`, `hmexport.py`, `node web/hmenc.mjs`: honeymoon props and their light
+6. `exp.py`, `pack.sh`, then `node build.mjs` in `web/`
 
-## What changed from version 1
-- Materials come from photo scans instead of generated patterns.
-- The sky is a real 360 degree sky photograph. It also lights the villa.
-- The sea uses a wave simulation (two looping wave spectra with matching light patterns on the sand).
-- Pillows, covers, curtains and the bed runner come from cloth simulation.
-- Sunlight, shadows and bounced light are precomputed, so the graphics card has much less to do per frame.
-- The thatched roofs went from about 1.1 million triangles to about 22,000, using photo-scanned palm leaves.
-- The picture size adjusts itself to keep the walk smooth.
+## Views
+- `?view=sunset`, `?view=honeymoon` or `?view=sunset,honeymoon` at the end of the link opens the page that way.
+- Light maps: `lm_*` day, `ls_*` sunset, `hx_*` contact shade and candle glow of the honeymoon props.
+
+## What changed from version 2
+- Woods, wicker, leather, fruit and metals use measured values or new photo scans, matched to colours in the video.
+- Lacquered wood has its own smooth top layer, and every board catches the light at a slightly different angle.
+- Cushions keep the shape of sewn cushions. The terrace chairs are woven.
+- Sunset light with lamps on, and a honeymoon set-up (own design), can be switched on and off.
 
 ## How it was measured
 - The camera path was solved from 579 of 583 video frames. Average error is about 0.6 pixels.
@@ -32,13 +36,17 @@ Independent recreation measured from the reference video. Not an official resort
 ## Approximations (not clearly visible in the video)
 - Bathroom ceiling, toilet corner, roof shape from above, neighbouring villas.
 - Objects on shelves, the TV picture, and the swirl and bird artwork (same style, not a trace).
-- The sky has more clouds than the day in the video.
+- The day sky has more clouds than the day in the video.
+- The sunset and the honeymoon set-up are not in the video. The direction of the sunset is a choice, not a measurement.
 - Guest name and logos were left out.
 
 ## Not modelled
 - The "MARHABA" text on the bed, the pool or beach areas, and anything the video does not show.
 
-## Asset credits (all CC0)
-- Poly Haven (polyhaven.com): thatch_roof_angled, rough_linen, dark_wood, wood_table_001, brown_leather, walnut_veneer, oak_veneer_01, rosewood_veneer1, wood_planks_grey, velour_velvet, poly_wool_herringbone, cotton_jersey, painted_plaster_wall, beige_wall_001, concrete_wall_008, aerial_beach_01, coast_sand_01, kloofendal_48d_partly_cloudy_puresky
-- ambientCG (ambientcg.com): Travertine009
-- The original scans are not in this package (224 MB). Download them by the names above into `dl/ph/` if you want to remake the textures.
+## Asset credits
+- Poly Haven (polyhaven.com, CC0): thatch_roof_angled, rough_linen, dark_wood, wood_table_001, brown_leather, walnut_veneer, oak_veneer_01, rosewood_veneer1, wood_planks_grey, velour_velvet, poly_wool_herringbone, cotton_jersey, painted_plaster_wall, beige_wall_001, concrete_wall_008, aerial_beach_01, coast_sand_01, kloofendal_48d_partly_cloudy_puresky, belfast_sunset_puresky, wooden_lantern_01, ceramic_vase_01, food_apple_01, bananas, food_pomegranate_01, food_kiwi_01, food_lychee_01, food_lime_01
+- ambientCG (ambientcg.com, CC0): Travertine009, Wood060, Wood066, Wood051, Fabric030, Fabric061, Leather038
+- Physically Based (physicallybased.info, CC0): measured values for metals, porcelain, concrete and blacks
+- Material Maker (materialmaker.org, MIT): used to design the wicker
+- Three.js, meshoptimizer (MIT)
+- The original scans are not in this package. Download them by the names above into `dl/ph/`, `dl/acg/` and `dl/m/` if you want to remake the textures.
