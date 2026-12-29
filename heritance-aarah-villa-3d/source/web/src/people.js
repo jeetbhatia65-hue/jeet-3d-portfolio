@@ -16,15 +16,15 @@ void main(){
   if(uUw>.5&&vWP.y<uSeaY+uWl)discard;if(uFd<1.&&hsh(gl_FragCoord.xy)>uFd)discard;
   vec4 t=texture2D(uMap,vUv);float m=floor(vK.y*5.+.5);float hair=step(1.5,m)*step(m,2.5),cut=mix(.45,.30,hair),a=clamp((t.a-cut)/max(fwidth(t.a),.001)+.5,0.,1.);if(a<.08)discard;
   vec3 N=normalize(vN);if(!gl_FrontFacing&&hair<.5)N=-N;
-  float cloth=step(.5,m)*step(m,1.5),mixd=step(4.5,m),sk=max(step(m,.5),mixd*smoothstep(.10,.30,(t.r-t.b)/(t.r+.02))),ao=clamp(vK.x,0.,1.);
+  float cloth=step(.5,m)*step(m,1.5),mixd=step(4.5,m),gls=step(3.5,m)*step(m,4.5),sk=max(step(m,.5),mixd*smoothstep(.10,.30,(t.r-t.b)/(t.r+.02))),ao=max(clamp(vK.x,0.,1.),gls);
   vec3 V=normalize(cameraPosition-vWP);float nv=max(dot(N,V),.02),nl=dot(N,uSun),sv=uShd>.5?shd(vWP):1.;
   vec3 wr=vec3(.30,.13,.07)*sk+.22*hair;vec3 D=clamp((nl+wr)/(1.+wr),0.,1.)*mix(1.,smoothstep(.10,.60,ao),.75);     // light creeps a little way round skin, reddest last
   vec3 am=mix(uAmb0*.95,uAmb1,N.y*.5+.5)*pow(ao,1.2);
   vec3 c=t.rgb*(am+uSunC*D*sv*mix(1.,.72,step(.5,uShd)*(1.-uWet)));c*=1.+(cloth+mixd*.4)*.32*pow(1.-nv,3.);
-  float r=m<.5?mix(.47,.27,uWet):cloth>.5?mix(.92,.55,uWet):hair>.5?mix(.40,.26,uWet):m<3.5?.09:m<4.5?.20:.55,f0=m<.5?.030:cloth>.5?.018:hair>.5?.046:.04,ks=cloth>.5?mix(.35,1.,uWet):1.;
+  float r=m<.5?mix(.47,.27,uWet):cloth>.5?mix(.92,.55,uWet):hair>.5?mix(.40,.26,uWet):m<3.5?.09:m<4.5?.20:.55,f0=m<.5?.030:cloth>.5?.018:hair>.5?.046:gls>.5?.15:.04,ks=cloth>.5?mix(.35,1.,uWet):1.;
   vec3 H=normalize(uSun+V);float nh=max(dot(N,H),0.),a2=r*r*r*r+1e-3,d=nh*nh*(a2-1.)+1.;
   c+=uSunC*.58*sv*min(a2/(d*d)*.35*(f0+(1.-f0)*pow(1.-max(dot(H,V),0.),5.)),5.)*step(0.,nl)*ks*smoothstep(.10,.50,ao)*(hair>.5?1.6*t.g+.18:1.);
-  vec3 R=reflect(-V,N);float fr=(f0+(1.-f0)*pow(1.-nv,5.)*(1.-.82*r))*ks*ao*(1.-.55*hair);c+=mix(uAmb0*.7,skyTex(normalize(vec3(R.x,max(R.y,.03),R.z)),5.5)*.85,smoothstep(-.25,.30,R.y))*fr;
+  vec3 R=reflect(-V,N);float fr=(f0+(1.-f0)*pow(1.-nv,5.)*(1.-.82*r))*ks*ao*(1.-.55*hair);c+=mix(uAmb0*.7,skyTex(normalize(vec3(R.x,max(R.y,.03),R.z)),5.5-3.*gls)*.85,smoothstep(-.25,.30-.22*gls,R.y))*fr;
   gl_FragColor=vec4(fin(c*uOut),a);}`;
 const PUW_V=UW_V+SKIN+/* glsl */`varying float vPa;void main(){skin();gl_Position=uwp(vWP,vPa);}`;
 const PUW_F=`precision highp sampler2DArray;`+UW_F+/* glsl */`uniform sampler2D uMap;uniform float uWl;varying vec3 vWP,vN;varying vec2 vUv,vK;varying float vPa;

@@ -166,17 +166,17 @@ def person(name,sex,shp,skin_,hair,hairtex,suit,suitcut,brow='eyebrow001',browc=
         el=np.array([v[sorted({k for i in EYE for k in BF[i] if np.sign(BV[k][0])==sg})].mean(0) for sg in(1,-1)]);bd=v[:13380];P=[];F=[]
         def fz(x,y): k=(np.hypot(bd[:,0]-x,bd[:,1]-y)<.10);return bd[k][:,2].max() if k.any() else -9
         for q,sg in zip(el,(1,-1)):
-            c=np.array([q[0]+sg*.015,q[1]-.02]);rm=[(c[0]+.27*math.cos(a),c[1]+.205*math.sin(a)*(1-.12*math.cos(a)*sg)) for a in np.arange(18)/18*2*math.pi];xs=[abs(p[0]) for p in rm]+[abs(c[0])];zs=[fz(*p) for p in rm]+[fz(*c)];zf=max(z+.26*max(0,(abs(x)-.10))**1.5*1.5 for x,z in zip(xs,zs) if z>-9)+.035;Z=lambda x:zf-.26*max(0,abs(x)-.10)**1.5*1.5
+            c=np.array([q[0]+sg*.015,q[1]-.02]);pw=lambda q:math.copysign(abs(q)**.72,q);rm=[(c[0]+.275*pw(math.cos(a)),c[1]+(.190 if math.sin(a)>0 else .225)*pw(math.sin(a))*(1+.10*math.cos(a)*sg)) for a in np.arange(24)/24*2*math.pi];xs=[abs(p[0]) for p in rm]+[abs(c[0])];zs=[fz(*p) for p in rm]+[fz(*c)];zf=max(z+.26*max(0,(abs(x)-.10))**1.5*1.5 for x,z in zip(xs,zs) if z>-9)+.062;Z=lambda x:zf-.26*max(0,abs(x)-.10)**1.5*1.5
             b0=len(P)
             for r in(0,.90,1.0):
                 for px,py in rm: x_,y_=c[0]+(px-c[0])*r,c[1]+(py-c[1])*r;P.append((x_,y_,Z(x_)-(.02 if r==1 else 0)))
             for k in range(2):
-                for j in range(18): a,b=b0+k*18+j,b0+k*18+(j+1)%18;F+=[(a,b,a+18),(b,b+18,a+18)]
+                for j in range(24): a,b=b0+k*24+j,b0+k*24+(j+1)%24;F+=[(a,b,a+24),(b,b+24,a+24)]
             b1=len(P);st=np.array([c[0]+sg*.265,q[1]+.05,Z(abs(c[0])+.265)-.01]);ear=np.array([sg*(np.abs(bd[(np.abs(bd[:,1]-q[1]-.05)<.08)&(np.abs(bd[:,2]-q[2]+.80)<.12)][:,0]).max()+.02),q[1]+.05,q[2]-.80])
             for e_ in(st,ear):
                 for o in((0,.035,0),(0,-.035,0),(sg*.03,0,0)): P.append(tuple(e_+np.array(o)))
             for a,b in((0,1),(1,2),(2,0)): F+=[(b1+a,b1+b,b1+3+a),(b1+b,b1+3+b,b1+3+a)]
-        b1=len(P);zb=Z(0)+.01;P+=[(-.10,el[0][1]+.03,zb),(.10,el[0][1]+.03,zb),(.10,el[0][1]+.075,zb),(-.10,el[0][1]+.075,zb)];F+=[(b1,b1+1,b1+2),(b1,b1+2,b1+3)];P=np.array(P);F=np.array(F);w=np.zeros((len(P),22));w[:,5]=1;q=np.full((len(P),2),0.);q[:,0]=(832+3)/AW;q[:,1]=(1472+2)/AH;M.add(P,q,w,4,np.vstack([F,F[:,::-1]]));AT_[1472:1476,832:838,:3]=V3(16,16,18)
+        b1=len(P);zb=Z(0)+.01;P+=[(-.10,el[0][1]+.03,zb),(.10,el[0][1]+.03,zb),(.10,el[0][1]+.075,zb),(-.10,el[0][1]+.075,zb)];F+=[(b1,b1+1,b1+2),(b1,b1+2,b1+3)];P=np.array(P);F=np.array(F);w=np.zeros((len(P),22));w[:,5]=1;q=np.full((len(P),2),0.);q[:,0]=(832+3)/AW;q[:,1]=(1472+2)/AH;cc=np.array([0,el[0][1],el[0][2]-.55]);fn=np.cross(P[F[:,1]]-P[F[:,0]],P[F[:,2]]-P[F[:,0]]);bad=(fn*(P[F].mean(1)-cc)).sum(1)<0;F[bad]=F[bad][:,::-1];M.add(P,q,w,4,F);AT_[1472:1476,832:838,:3]=V3(16,16,18)
     um=Image.new('L',(1024,1024),0);dr=ImageDraw.Draw(um);q=uv[TUb]*1024
     for a in q: dr.polygon([tuple(x) for x in a],fill=255)
     um=ni.binary_dilation(np.asarray(um)>0,iterations=4);ix=ni.distance_transform_edt(~um,return_distances=False,return_indices=True);sk=AT_[:1024,:1024,:3];fl=ni.gaussian_filter(sk[ix[0],ix[1]],(14,14,0));AT_[:1024,:1024,:3]=np.where(um[...,None],sk,fl)

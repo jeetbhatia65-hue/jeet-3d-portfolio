@@ -284,7 +284,7 @@ async function tune(rooms){
   else{const B=await go(s2);window.__cost.push(B);
     const fit=(aim,q)=>rooms.map((_,i)=>{const per=Math.max((A[i]-B[i])/(s1*s1-s2*s2),.02),fix=Math.max(A[i]-per*s1*s1,.2);return Math.sqrt(Math.max(aim-fix,.3)/per)}).sort((a,b)=>a-b)[q];
     let w=fit(13,1);w=w>=1&&isTouch?Math.max(1,Math.min(TOP,fit(9.5,1))):Math.min(1,w);if(isTouch)PS.walk.top=PS.walk.max=Math.max(1,w);
-    PS.walk.s=Math.max(.5,w>.95&&w<1?1:w);PS.still.s=Math.max(PS.walk.s,Math.min(TOP,fit(isTouch?14:23,1)))}
+    PS.walk.s=Math.max(.5,w>.88&&w<1?1:w);PS.still.s=Math.max(PS.walk.s,Math.min(TOP,fit(isTouch?14:23,1)))}
   scale=ps.s;resize();window.__cost=window.__cost.map(a=>a.map(v=>+v.toFixed(1)))}
 const moving=()=>mode==='tour'?!tourPaused:mode==='walk'&&!!(glide||auto||key.f||key.b||key.l||key.r||joy.lengthSq()>.001||vel.lengthSq()>4e-4||Math.abs(yaw-vyaw)+Math.abs(pitch-vpitch)>.002);
 let quiet=0,rest=2500,span=0,cnt=0,good=0,bad=0,lite=false,trial=null,tries=0;
