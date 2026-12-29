@@ -191,7 +191,7 @@ async function build(){
 nb=await buildNeighbours(scene,extParts,{S,thatch:tm,makeMat,black,low:isTouch});tick();
   const RS={name:'M',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null}},vertexShader:`uniform mat4 textureMatrix;varying vec4 q;void main(){q=textureMatrix*vec4(position,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform vec3 color;uniform sampler2D tDiffuse;varying vec4 q;void main(){gl_FragColor=vec4(texture2DProj(tDiffuse,q).rgb*vec3(.95,.965,.955),1.);}`};
   const mk=(w,h,p,tw,thh)=>{const r=new Reflector(new THREE.PlaneGeometry(w,h),{textureWidth:tw,textureHeight:thh,clipBias:.002,shader:RS,multisample:isTouch||WEAK?0:2});const rt=r.getRenderTarget();rt.texture.type=THREE.UnsignedByteType;rt.scissorTest=true;r.rotation.y=-Math.PI/2;r.position.copy(p);r.userData.nomask=true;scene.add(r);mirrors.push(r);return r};
-  const lo=isTouch||scale<1;mk(1.57*S,.445*S,V(3.682,-.46,1.1225),lo?768:1024,lo?432:576);mk(.592*S,1.862*S,V(1.969,2.07,1.0),lo?512:768,lo?320:512);
+  const lo=isTouch||WEAK;mk(1.57*S,.445*S,V(3.682,-.46,1.1225),lo?768:1024,lo?432:576);mk(.592*S,1.862*S,V(1.969,2.07,1.0),lo?512:768,lo?320:512);
   mirrors[1].updateMatrixWorld(true);parts.add('mirr',mirrors[1]);mirrors[0].updateMatrixWorld(true);
   // a mirror redraws the room, so it skips what it cannot show and draws only the rectangle that is on screen
   const q=new THREE.Vector4();
@@ -204,11 +204,8 @@ nb=await buildNeighbours(scene,extParts,{S,thatch:tm,makeMat,black,low:isTouch})
   UI.progress(.95,'Catching the light');await pause_();
   setLoads();scene.updateMatrixWorld(true);applyView();tick();
   resize();await renderer.compileAsync(scene,camera);
-  // draw every room behind the loading screen: nothing stutters later, and two picture sizes show how sharp this graphics card can go at 60 fps
-  const keep=[pos.x,pos.y];if(!TEST){const rooms=[[0,-6.3,0],[0,-4.3,0],[0,1.3,0],[.1,4.6,3.14],[2.4,1,-1.3],[2.6,.4,-2.6],[-.3,6.6,3],[2.8,5.7,-1.8]],s1=scale,s2=s1*.6,full=innerWidth*innerHeight*Math.min(devicePixelRatio||1,1.5)**2;
-    const go=async s=>{scale=s;resize();const o=[];if(frameCost()<120)for(let i=0;i<14;i++)frameCost();for(const [x,y,a] of rooms){mode='walk';pos.set(x,y);yaw=vyaw=a;apply(.016);const c=frameCost();if(c>1500||o.at(-1)>120){o.push(c);continue}const t=[frameCost(),frameCost(),frameCost(),frameCost()].sort((a,b)=>a-b);o.push((t[1]+t[2])/2);await pause_()}return o};
-    const A1=await go(s1);if(A1[1]>120)scale=.5;else{const A2=await go(s2),d=full*(s1*s1-s2*s2);const best=rooms.map((_,i)=>{const per=Math.max((A1[i]-A2[i])/d,1e-7),fix=Math.max(A1[i]-per*full*s1*s1,.3);return Math.sqrt(Math.max(14.6-fix,1)/(per*full))}).sort((a,b)=>a-b);
-      scale=Math.max(.5,Math.min(1,best[1]));if(scale>.95)scale=1;window.__cost=[A1,A2].map(a=>a.map(v=>+v.toFixed(1)))}resize()}
+  // draw every room behind the loading screen: nothing stutters later, and two picture sizes show how sharp this graphics card can go
+  const keep=[pos.x,pos.y];if(!TEST)await tune([[0,-6.3,0],[0,-4.3,0],[0,1.3,0],[.1,4.6,3.14],[2.4,1,-1.3],[2.6,.4,-2.6],[-.3,6.6,3],[2.8,5.7,-1.8]]);
   mode='idle';yaw=vyaw=0;pos.set(...keep);tick();UI.progress(1,'Ready')}
 let PRO=.80,cubes=[];
 function probes(){const old=cubes;cubes=[]; // what each room reflects
@@ -269,21 +266,41 @@ async function later(){const get=async(k,f)=>{try{const l=ALL.filter(x=>LAZY[k].
 let switching=false;
 async function setView(v){ // fade out, change the light, fade in
   if(switching||(v.dusk===VIEW.dusk&&v.hm===VIEW.hm))return;switching=true;
-  try{await needSet(v.dusk?'dusk':'day');if(v.hm)await needSet('hm');UI.fade(true);await new Promise(r=>setTimeout(r,320));VIEW.dusk=v.dusk;VIEW.hm=v.hm;applyView();if(mode==='walk')unstick();await renderer.compileAsync(scene,camera);lastZ='';apply(9);render();best.length=win.length=0;rest=1500}
+  try{await needSet(v.dusk?'dusk':'day');if(v.hm)await needSet('hm');UI.fade(true);await new Promise(r=>setTimeout(r,320));VIEW.dusk=v.dusk;VIEW.hm=v.hm;applyView();if(mode==='walk')unstick();await renderer.compileAsync(scene,camera);lastZ='';apply(9);render();span=cnt=0;trial=null;rest=Math.max(rest,1500)}
   catch(e){console.error(e)}finally{UI.busy();UI.fade(false);switching=false}}
 
-/* ---------- picture size : follows the graphics card, so walking stays smooth ---------- */
-let scale=WEAK&&!TEST?.8:1,cap=1;
-function resize(){const w=innerWidth,h=innerHeight,base=Math.min(devicePixelRatio||1,isTouch?1.5:1.5);renderer.setPixelRatio(TEST?1:base*scale);renderer.setSize(w,h);renderer.getDrawingBufferSize(G.uRes.value);camera.aspect=w/h;camera.fov=w/h<1?74:64;camera.updateProjectionMatrix()}
+/* ---------- picture size : follows the graphics card. One size for walking (always smooth) and one for standing still (as sharp as possible) ---------- */
+const BASE=()=>Math.min(devicePixelRatio||1,1.5),TOP=Math.max(1,Math.min(devicePixelRatio||1,2)/BASE());      // size 1 = 1.5 dots per CSS pixel at most; TOP = up to 2
+const PS={walk:{s:1,max:1,top:1,ok:18.6,aim:15.6},still:{s:1,max:TOP,top:TOP,ok:isTouch?23:36,aim:isTouch?18:29}};let ps=PS.walk,scale=1;
+function resize(){const w=innerWidth,h=innerHeight;renderer.setPixelRatio(TEST?1:BASE()*scale);renderer.setSize(w,h);renderer.getDrawingBufferSize(G.uRes.value);camera.aspect=w/h;camera.fov=w/h<1?74:64;camera.updateProjectionMatrix()}
 addEventListener('resize',resize);
-const PX=new Uint8Array(4);function frameCost(){const gl=renderer.getContext(),t=performance.now();render();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,PX);return performance.now()-t}   // true cost of one frame, ms
-let good=0,bad=0,lite=false,span=0,rest=0;const win=[],best=[];
-function govern(ms){ // called with every real frame time; works on the median, so a single hiccup changes nothing
-  if(document.hidden||ms>3000){win.length=0;span=0;return}if((rest-=ms)>0)return;win.push(ms);span+=ms;if(span<900||win.length<4)return;
-  const a=[...win].sort((x,y)=>x-y)[win.length>>1];win.length=0;span=0;best.push(a);if(best.length>30)best.shift();
-  const goal=Math.min(17,Math.max(6.5,Math.min(...best)));            // the screen's own pace, 60 Hz or faster
-  if(a>goal*1.25&&a>17.5){good=0;if(frameCost()<goal*.6){rest=4000;return}if(scale>.5){cap=Math.min(cap,scale);scale=Math.max(.5,scale*Math.max(.82,Math.sqrt(goal*1.02/a)));rest=600;resize()}else if(++bad>2)lite=true}
-  else{bad=0;if(++good>9&&scale<cap*.94){scale=Math.min(cap*.94,scale*1.1);good=0;rest=600;resize()}}}
+const PX=new Uint8Array(4);
+/* what one frame really costs, ms: a few frames in a row, timed to the last one, because processor and graphics card work side by side */
+function frameCost(n=4){const gl=renderer.getContext(),wait=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,PX);wait();const t=performance.now();for(let i=0;i<n;i++)render();wait();return(performance.now()-t)/n}
+async function tune(rooms){
+  let slow=false;const go=async s=>{scale=s;resize();const o=[];for(const [x,y,a] of rooms){mode='walk';pos.set(x,y);yaw=vyaw=a;apply(.016);let c=frameCost(1);await pause_();if(!slow){c=frameCost(1);slow=c>110}if(!slow){if(!o.length)frameCost(12);c=Math.min(frameCost(5),frameCost(4))}o.push(c)}return o};      // the first frame of a room loads its pictures and is not counted
+  const s1=isTouch&&WEAK?.8:1,s2=s1*.6,A=await go(s1);window.__cost=[A];
+  if(slow){PS.walk.s=PS.still.s=.5}
+  else{const B=await go(s2);window.__cost.push(B);
+    const fit=(aim,q)=>rooms.map((_,i)=>{const per=Math.max((A[i]-B[i])/(s1*s1-s2*s2),.02),fix=Math.max(A[i]-per*s1*s1,.2);return Math.sqrt(Math.max(aim-fix,.3)/per)}).sort((a,b)=>a-b)[q];
+    let w=fit(13,1);w=w>=1&&isTouch?Math.max(1,Math.min(TOP,fit(9.5,1))):Math.min(1,w);if(isTouch)PS.walk.top=PS.walk.max=Math.max(1,w);
+    PS.walk.s=Math.max(.5,w>.95&&w<1?1:w);PS.still.s=Math.max(PS.walk.s,Math.min(TOP,fit(isTouch?14:23,1)))}
+  scale=ps.s;resize();window.__cost=window.__cost.map(a=>a.map(v=>+v.toFixed(1)))}
+const moving=()=>mode==='tour'?!tourPaused:mode==='walk'&&!!(glide||auto||key.f||key.b||key.l||key.r||joy.lengthSq()>.001||vel.lengthSq()>4e-4||Math.abs(yaw-vyaw)+Math.abs(pitch-vpitch)>.002);
+let quiet=0,rest=2500,span=0,cnt=0,good=0,bad=0,lite=false,trial=null,tries=0;
+const size_=s=>{scale=ps.s=s;span=cnt=0;resize()};
+function govern(ms){ // called with every real frame time
+  if(document.hidden||ms>3000){span=cnt=0;return}
+  quiet=moving()?0:quiet+ms;const w=quiet>280&&PS.still.s>PS.walk.s*1.07?PS.still:PS.walk;
+  if(w!==ps){ps=w;trial=null;good=bad=span=cnt=0;rest=Math.max(rest,300);if(Math.abs(w.s-scale)>.004){scale=w.s;resize()}return}
+  if((rest-=ms)>0||(!window.__later&&performance.now()<4e4))return;         // the guests, fish and goods are still arriving
+  span+=ms;if(++cnt<8||span<900)return;const a=span/cnt;span=cnt=0;
+  if(trial){const t=trial;trial=null;if(a>t.a*.94){ps.max=t.max;size_(t.s);rest=15000*2**Math.min(tries++,4);return}tries=0}       // the smaller picture did not help, so the sharp one comes back
+  if(a>ps.ok){good=0;if(lite)return;
+    if(frameCost()<a*.70){rest=5000*2**Math.min(tries++,4);return}          // the graphics card is quick enough; something else holds the screen back
+    if(scale>.5){trial={s:scale,max:ps.max,a};ps.max=Math.max(.5,scale*.97);size_(Math.max(.5,scale*Math.max(.68,Math.sqrt(ps.aim/a))));rest=400}
+    else if(++bad>2)lite=true}
+  else{bad=0;if(++good%60===0)ps.max=Math.min(ps.top,ps.max*1.12);if(good>4&&a<ps.aim*1.12&&scale<ps.max*.985){good=0;size_(Math.min(ps.max,scale*1.09));rest=400;if(scale>.62)lite=false}}}
 
 /* phone-like auto exposure, by where the visitor stands */
 const EXS=[{bed:{ev:14.2,out:.195},bath:{ev:13.6,out:.195},porch:{ev:3.3,out:.52,in:3.4},deck:{ev:3.35,out:.455,in:2.5},sun:{ev:1.28,out:.88,in:5.2},jetty:{ev:.88,out:.86,in:6.5},swim:{ev:.96,out:.86,in:6.5},under:{ev:1.42,out:1,in:1}},
@@ -406,8 +423,10 @@ function apply(dt){
   if(mode!=='walk')eyeY=EYE;camera.position.copy(V(pos.x,pos.y,0));camera.position.y=eyeY+(lev==='sea'||kneeling?0:Math.sin(bob)*.011*Math.min(1,sp*1.6));
   camera.rotation.set(vpitch,vyaw,lev==='sea'?.016*Math.sin(G.uTime.value*.8)+.010*Math.sin(G.uTime.value*1.7):0,'YXZ');const fov=(camera.aspect<1?74:64)-zoom;if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix()}
   const uw=lev==='sea'&&life&&camera.position.y<SEA+life.wave(camera.position.x,camera.position.z,G.uTime.value);if(life&&uw!==life.dive){life.setDive(!!uw);ev=EX[uw?'under':'swim'].ev;nb.show(true)}
-  const z=uw?'under':lev==='sea'||(lev==='stairs'&&pos.x<2.6)?'swim':zoneAt(pos.x,pos.y),E=EX[z],k=TEST?1:1-Math.exp(-dt*1.9);ev*=Math.pow(E.ev/ev,k);outK*=Math.pow(E.out/outK,k);G.uOut.value=outK;inK*=Math.pow((E.in||1)/inK,k);G.uIn.value=inK;
-  mirrors[0].visible=z==='bath';mirrors[1].visible=z==='bed'||z==='deck';if(z!==lastZ){lastZ=z;const t=ORDER[z];for(const o of inner)o.renderOrder=t[o.userData.at]}camera.updateMatrixWorld();
+  const z=uw?'under':lev==='sea'||(lev==='stairs'&&pos.x<2.6)?'swim':zoneAt(pos.x,pos.y),k=TEST?1:1-Math.exp(-dt*1.9);let E=EX[z];
+  if(z==='deck'){const q=Math.max(0,Math.min(1,(pos.y-5.7)/1.1))*Math.max(0,Math.min(1,Math.cos(vyaw)*2)),s=EX.sun,m=(a,b)=>(a||1)**(1-q)*(b||1)**q;if(q>0)E={ev:m(E.ev,s.ev),out:m(E.out,s.out),in:m(E.in,s.in)}}      // at the rail, looking out, the eye gets used to the bright lagoon
+  ev*=Math.pow(E.ev/ev,k);outK*=Math.pow(E.out/outK,k);G.uOut.value=outK;inK*=Math.pow((E.in||1)/inK,k);G.uIn.value=inK;
+  mirrors[0].visible=z==='bath';mirrors[1].visible=z==='bed'||z==='deck';if(z!==lastZ){lastZ=z;const t=ORDER[z],sg=z==='jetty'||z==='porch'||z==='swim'||z==='under';for(const o of inner){o.renderOrder=t[o.userData.at];if(o.userData.v4==='sign')o.visible=sg}}camera.updateMatrixWorld();
   G.uCamOut.value=z==='bed'||z==='bath'?0:1;Sound.zone(z);Sound.loop('under',uw?1:0);drawHS(z);
   if(parts){if(parts.step(dt,pos)||!DB.length)DB=parts.blocks();water.step(dt,pos,z==='bath'||(z==='sun'&&pos.y<3.2));marks(z)}if(ppl)ppl.step(dt,pos,z,mode);return z}
 /* small round buttons on the things that can be used, and the words next to the pointer */
@@ -418,7 +437,7 @@ function marks(z){const T=parts.T,show=mode==='walk'&&!glide;const L=[];for(let 
   L.sort((a,b)=>a[0]-b[0]);const n=isTouch?5:4,keep=L.slice(0,n);T.forEach((t,i)=>{const k=keep.find(q=>q[1]===i);UI.mark(i,k?[(k[2]*.5+.5)*innerWidth,(.5-k[3]*.5)*innerHeight,Math.max(.78,1.1-k[4]*.05)]:null,parts.words(t))});
   const now=performance.now();if(now-mT>140){mT=now;const lk=document.pointerLockElement===cv;aim=show&&(lk||(mp.on&&!drag))?parts.pick(lk?0:mp.x,lk?0:mp.y):null;UI.aim(aim?parts.words(aim.t):'',lk);cv.style.cursor=aim&&!lk?'pointer':''}}
 let frame=0,fdt=.016;const gv=new THREE.Vector3();
-function render(){frame++;renderer.info.reset();G.uEV.value=ev;if(life){const z=lastZ;let on=z==='jetty'||z==='porch'||z==='deck'||z==='sun'||z==='swim';G.uGz.value=z==='bed'?1:0;if(z==='bed'){gv.set(.10,-.05,-4.05*S);const d=gv.distanceTo(camera.position);gv.project(camera);on=d<4.6&&gv.z<1&&Math.abs(gv.x)<1.5&&Math.abs(gv.y)<1.5}renderer.getDrawingBufferSize(G.uRes.value);life.size(G.uRes.value.x,G.uRes.value.y);life.draw(camera,fdt,on&&!(lite&&frame%2))}
+function render(){frame++;renderer.info.reset();G.uEV.value=ev;if(life){const z=lastZ;let on=z==='jetty'||z==='porch'||z==='deck'||z==='sun'||z==='swim';G.uGz.value=z==='bed'?1:0;if(z==='bed'){gv.set(.10,-.05,-4.05*S);const d=gv.distanceTo(camera.position);gv.project(camera);on=d<4.6&&gv.z<1&&Math.abs(gv.x)<1.5&&Math.abs(gv.y)<1.5}renderer.getDrawingBufferSize(G.uRes.value);life.size(G.uRes.value.x,G.uRes.value.y,z==='bed');life.draw(camera,fdt,on,lite&&frame%2>0)}
   nb.cull(camera,life?.dive?0:lite?15:-1);renderer.render(scene,camera)}
 let last=0,sdt=.0167;
 function loop(now){requestAnimationFrame(loop);const ms=last?now-last:16.7;last=now;govern(ms);const raw=Math.min(.1,ms/1000);sdt+=(raw-sdt)*.35;const dt=raw>.05?raw:sdt;G.uTime.value+=dt;fdt=dt;step(dt);apply(dt);render()}
@@ -428,7 +447,7 @@ UI.wire({tour:()=>{startTour(0);Sound.start()},walk:()=>{document.activeElement?
   reset:()=>{if(mode==='tour'){startTour(0);return}dry();pos.set(.06,-4.3);yaw=vyaw=0;pitch=vpitch=-.03;zoom=0;vel.set(0,0);mode='walk';UI.mode('walk')},home:()=>{dry();mode='idle';UI.mode('idle');document.exitPointerLock?.()},
   go:(x,y,a)=>{UI.flash();setTimeout(()=>{dry();pos.set(x,y);yaw=vyaw=a;pitch=vpitch=-.05;vel.set(0,0);mode='walk';UI.mode('walk')},260)},sound:()=>Sound.toggle(),dusk:()=>setView({...VIEW,dusk:!VIEW.dusk}),light:d=>setView({...VIEW,dusk:d}),hm:()=>setView({...VIEW,hm:!VIEW.hm}),full:()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{})},joy:(x,y)=>joy.set(x,y),touch:isTouch});
 UI.actions({mark:i=>{document.activeElement?.blur?.();use(parts.T[i])},dive:()=>setDive(!dive),leave:leaveSea,hs:HS});
-window.__v={get parts(){return parts},get water(){return water},get life(){return life},get ppl(){return ppl},use,setDive,leaveSea,walkIn,Sound,V4O,inner,get lev(){return lev},set lev(v){lev=v},get eyeY(){return eyeY},set eyeY(v){eyeY=v},get dy(){return dy_},set dy(v){dy_=v},get dive(){return dive},set dive(v){dive=v},vel,render,set yaw(v){yaw=vyaw=v},set pitch(v){pitch=vpitch=v},set PRO(v){PRO=v;probes()},VIEW,setView,applyView,LITS,EXS,EMIT,get hm(){return hmRoot},get flames(){return flames},resize,govern,get scale(){return scale},get lite(){return lite},PROBE,scene,camera,renderer,V,free,zoneAt,EX,G,HS,get mode(){return mode},get pos(){return pos},get tourT(){return tourT},key,
+window.__v={get parts(){return parts},get water(){return water},get life(){return life},get ppl(){return ppl},use,setDive,leaveSea,walkIn,Sound,V4O,inner,get lev(){return lev},set lev(v){lev=v},get eyeY(){return eyeY},set eyeY(v){eyeY=v},get dy(){return dy_},set dy(v){dy_=v},get dive(){return dive},set dive(v){dive=v},vel,render,set yaw(v){yaw=vyaw=v},set pitch(v){pitch=vpitch=v},set PRO(v){PRO=v;probes()},VIEW,setView,applyView,LITS,EXS,EMIT,get hm(){return hmRoot},get flames(){return flames},resize,govern,PS,frameCost,moving,get scale(){return scale},get lite(){return lite},PROBE,scene,camera,renderer,V,free,zoneAt,EX,G,HS,get mode(){return mode},get pos(){return pos},get tourT(){return tourT},key,
   startTour,exitTour,pauseTour,step:(dt)=>{step(dt);apply(dt)},mats,
   shot(x,y,a,p,fov){mode='walk';kneeling=false;glide=null;if(lev!=='sea')eyeY=EYE;pos.set(x,y);yaw=vyaw=a;pitch=vpitch=p||0;vel.set(0,0);apply(.016);if(fov){camera.fov=fov;camera.updateProjectionMatrix()}render()},
   shotQ(x,y,a,p){mode='walk';kneeling=false;glide=null;if(lev!=='sea')eyeY=EYE;pos.set(x,y);yaw=vyaw=a;pitch=vpitch=p||0;vel.set(0,0);apply(.001)},

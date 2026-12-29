@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {MeshoptSimplifier} from 'meshoptimizer';
 import {FISH_V,FISH_F,REEF_V,REEF_F,PILE_V,PILE_F,BED_V,BED_F,SUB_F,SHAFT_V,SHAFT_F,MOTE_V,MOTE_F} from './glsl.js';
 export function makeSea({scene,renderer,S,SEA,G,TEX,unpack,LIFEH,bytes,yc,low,WEAK,seaMesh}){
-  const U=new THREE.Scene();U.matrixWorldAutoUpdate=false;const rt=new THREE.WebGLRenderTarget(64,64,{type:THREE.HalfFloatType,depthBuffer:true,samples:low||WEAK?0:2});rt.texture.generateMipmaps=false;G.uUW.value=rt.texture;
+  const U=new THREE.Scene();U.matrixWorldAutoUpdate=false;const mkRT=n=>{const r=new THREE.WebGLRenderTarget(64,64,{type:THREE.HalfFloatType,depthBuffer:true,samples:n});r.texture.generateMipmaps=false;return r},rts=[mkRT(2),null];let rt=rts[0],kept=false,late=0;G.uUW.value=rt.texture;      // two pictures of the under-water world: a softer one for the open lagoon, a sharp one for the glass floor
   /* height of the sand and of the water, as the shaders see them */
   const nd=G.uNoise.value.image.data,fb=(x,y)=>{x=(x-Math.floor(x))*256-.5;y=(y-Math.floor(y))*256-.5;const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,q=(a,b)=>nd[((b&255)*256+(a&255))*4]/255;const r=(q(i,j)*(1-u)+q(i+1,j)*u)*(1-v)+(q(i,j+1)*(1-u)+q(i+1,j+1)*u)*v;return .5+(r-.5)*.7},ss=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
   const bed=(x,z)=>{const d=1.15+1.55*ss(.42,.62,fb(x*.0021+.13,z*.0021+.13)),k=Math.exp(-((x-.09)**2+(z+4.20)**2)/8);return SEA-(d+(1.30-d)*k)};
@@ -80,10 +80,11 @@ export function makeSea({scene,renderer,S,SEA,G,TEX,unpack,LIFEH,bytes,yc,low,WE
         const Q=SS[d2<near?0:1],p=Q.p,r=Q.r,o=Q.n*4;p.array[o]=a.x;p.array[o+1]=a.y;p.array[o+2]=a.z;p.array[o+3]=a.sc;r.array[o]=a.yaw+(a.sway?.12*Math.sin(t*.9+a.sd*2):0);r.array[o+1]=(a.pit||0)+(a.sway?.10*Math.sin(t*1.1+a.sd):0);r.array[o+2]=a.ph;r.array[o+3]=KIND[k][0]===3?(a.roll||0):KIND[k][0]===2?1:KIND[k][0]===1?.8:k==='shark'?.75:Math.min(1.25,.45+(a.spd||0)*1.3);Q.n++}
       for(const Q of SS){Q.g.instanceCount=Q.n;Q.m.visible=Q.n>0;if(Q.n)Q.p.needsUpdate=Q.r.needsUpdate=true}}}
   const extra=[];                                // bathers and others add their own draw step here
-  return{U,rt,bed,wave,load,stairs,extra,g0,gb,PL,uRefr,mk,sh,animals:A,get ready(){return ready},get dive(){return dive},
-    size(w,h){const k=low||WEAK?.5:.66;const a=Math.max(8,Math.round(w*k)),b=Math.max(8,Math.round(h*k));if(rt.width!==a||rt.height!==b)rt.setSize(a,b)},
+  return{U,get rt(){return rt},bed,wave,load,stairs,extra,g0,gb,PL,uRefr,mk,sh,animals:A,get ready(){return ready},get dive(){return dive},
+    size(w,h,glass){const i=+!!glass,r=rts[i]||=mkRT(low?2:4);if(r!==rt){rt=r;kept=false}G.uUW.value=rt.texture;const k=glass?1:low?.6:.66,a=Math.max(8,Math.round(w*k)),b=Math.max(8,Math.round(h*k));if(rt.width!==a||rt.height!==b){rt.setSize(a,b);kept=false}},
     /* above water: draw the under-water world into its own picture; the sea then bends it */
-    draw(cam,dt,on){G.uUWK.value=0;if(dive){uRefr.value=0;if(ready)animals(dt,cam);return}if(!on)return;if(ready)animals(dt,cam);uRefr.value=1;for(const o of reefs){const d=Math.hypot(o.userData.far[0]-cam.position.x,o.userData.far[1]-cam.position.z);o.visible=d<(low?13:20);o.geometry=d<(low?3.5:5.5)?rhi:rlo}
+    draw(cam,dt,on,skip){G.uUWK.value=0;if(dive){uRefr.value=0;if(ready)animals(dt,cam);kept=false;return}if(!on){kept=false;return}if(skip&&kept){late+=dt;G.uUWK.value=1;return}      // slow cards draw it every other frame and show the last picture in between
+      if(ready)animals(dt+late,cam);late=0;kept=true;uRefr.value=1;for(const o of reefs){const d=Math.hypot(o.userData.far[0]-cam.position.x,o.userData.far[1]-cam.position.z);o.visible=d<(low?13:20);o.geometry=d<(low?3.5:5.5)?rhi:rlo}
       for(const o of dv)o.visible=false;const ac=renderer.autoClear,c=renderer.getClearColor(new THREE.Color()),al=renderer.getClearAlpha();renderer.setClearColor(0,0);renderer.setRenderTarget(rt);renderer.autoClear=true;renderer.clear();renderer.render(U,cam);renderer.setRenderTarget(null);renderer.setClearColor(c,al);renderer.autoClear=ac;G.uPV.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);G.uUWK.value=1},
     /* below water the same things are drawn directly */
     setDive(v){if(v===dive)return;dive=v;G.uUw.value=v?1:0;uRefr.value=v?0:1;for(const o of dv)o.visible=v;for(const o of reefs)o.visible=true;seaMesh.material=v?under:top;if(v)scene.add(U);else{scene.remove(U)}}}}
