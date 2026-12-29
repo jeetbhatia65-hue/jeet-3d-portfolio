@@ -12,7 +12,7 @@
 | Lettering | Cinzel, Space Grotesk, Jost, Cormorant Garamond | SIL Open Font License 1.1 |
 | Viewer | Three.js, meshoptimizer | MIT |
 
-Clothes, bicycles, golf cart, coral garden, seahorses, starfish, rays, drawers and their contents, taps, shower, sign and all water sounds were made for this project. Labels on bottles and packets are invented.
+Clothes, bicycles, golf cart, coral garden (shapes and pictures), seahorses, starfish, rays, drawers and their contents, taps, shower, sign and all water sounds were made for this project. Labels on bottles and packets are invented.
 
 ## Microsoft Rocketbox, MIT License
 

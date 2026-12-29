@@ -23,9 +23,9 @@ export function makeSea({scene,renderer,S,SEA,G,TEX,unpack,LIFEH,bytes,yc,low,WE
   const sch=(f,o)=>i=>({f,lag:0,dir:o.dir||1,g:o.g||0,ox:U_(-1,1)*o.sx,oy:U_(-1,1)*o.sy,oz:U_(-1,1)*o.sz,...(o.lg?{lag:-i*o.lg*U_(.7,1.3)}:{}),...(o.k?{sc:o.k*U_(.86,1.14)}:{}),sp:o.sp});
   const fixed=(x,z,h,yaw,extra={})=>({still:true,x,z,y:bed(x,z)+h,yaw,...extra});
   // under the glass floor
-  add('clown',4,sch(hover(g0[0]+.02,gb+.30,g0[1]-.36,.09),{sx:.13,sy:.05,sz:.10}));
-  add('blue',n_(9),sch(loop(g0[0],g0[1],1.25,.95,gb+.50,.26),{sx:.22,sy:.13,sz:.20,lg:.13}));add('conv',n_(8),sch(loop(g0[0]+.2,g0[1]-.1,1.55,1.2,gb+.42,.22),{sx:.2,sy:.10,sz:.22,lg:.10,dir:-1,g:2}));add('moor',3,sch(loop(g0[0]-.1,g0[1],.95,.85,gb+.50,.17),{sx:.12,sy:.08,sz:.12,lg:.32,g:4}));
-  add('snap',n_(9),sch(hover(g0[0]-1.35,gb+.66,g0[1]+.4,.20),{sx:.55,sy:.16,sz:.34}));add('ray',1,sch(loop(g0[0]+.1,g0[1]+.05,1.05,.72,gb+.36,.20,0,.04),{sx:0,sy:0,sz:0,g:1}));add('shark',2,i=>({...sch(loop(g0[0],g0[1],1.9,.85,gb+.62,.34,.2,.05),{sx:.04,sy:.10,sz:.10,g:3,dir:-1})(i),lag:i*2.6,sc:.86}));add('need',n_(4),sch(loop(g0[0],g0[1]-.2,2.3,.75,SEA-.30,.40,.1,.05),{sx:.12,sy:.04,sz:.20,lg:.12}));
+  add('clown',4,sch(hover(g0[0]+.02,gb+.34,g0[1]-.40,.09),{sx:.13,sy:.05,sz:.10}));
+  add('blue',n_(9),sch(loop(g0[0],g0[1],1.25,.95,gb+.60,.26),{sx:.22,sy:.13,sz:.20,lg:.13}));add('conv',n_(8),sch(loop(g0[0]+.2,g0[1]-.1,1.55,1.2,gb+.60,.22),{sx:.2,sy:.10,sz:.22,lg:.10,dir:-1,g:2}));add('moor',3,sch(loop(g0[0]-.1,g0[1],.95,.85,gb+.64,.17),{sx:.12,sy:.08,sz:.12,lg:.32,g:4}));
+  add('snap',n_(9),sch(hover(g0[0]-1.35,gb+.74,g0[1]+.4,.20),{sx:.55,sy:.16,sz:.34}));add('ray',1,sch(loop(g0[0]+.1,g0[1]+.05,1.05,.72,gb+.66,.20,0,.04),{sx:0,sy:0,sz:0,g:1}));add('shark',2,i=>({...sch(loop(g0[0],g0[1],1.9,.85,gb+.80,.34,.2,.05),{sx:.04,sy:.10,sz:.10,g:3,dir:-1})(i),lag:i*2.6,sc:.86}));add('need',n_(4),sch(loop(g0[0],g0[1]-.2,2.3,.75,SEA-.30,.40,.1,.05),{sx:.12,sy:.04,sz:.20,lg:.12}));
   [[-.36,-.10,.20,.5,1.05],[-.16,-.17,.15,-2.5,-.95],[.40,.20,.17,2.7,-1.05],[.05,.33,.14,.2,1.0]].forEach(([x,z,h,a,roll],i)=>A.push({k:'horse',sc:[1.55,1.25,1.45,1.2][i],ph:i*2,sd:i,w:.0,roll,...fixed(g0[0]+x,g0[1]+z,h,a,{sway:1})}));
   [[.36,-.52,'starb',.4],[-.62,.52,'starr',1.2],[.62,.55,'starb',2],[-.05,.18,'starr',.2]].forEach(([x,z,k,a])=>A.push({k,sc:U_(.85,1.1),ph:0,sd:0,...fixed(g0[0]+x,g0[1]+z,.012,a)}));
   // beside the jetty and under the walkways
@@ -50,9 +50,9 @@ export function makeSea({scene,renderer,S,SEA,G,TEX,unpack,LIFEH,bytes,yc,low,WE
     const u=await bytes('life.bin'),geo={};for(const g of LIFEH.groups)geo[g.n]=unpack(u,g);
     await MeshoptSimplifier.ready;const thin=(g,f,e)=>{const p=g.attributes.position,[o]=MeshoptSimplifier.simplify(Uint32Array.from(g.index.array),p.array,3,Math.floor(g.index.count*f/3)*3,e,[]);return new THREE.BufferAttribute(p.count>65535?o:Uint16Array.from(o),1)};
     for(const k in kinds){const L=kinds[k],b=geo[k],h=LIFEH.groups.find(x=>x.n===k);K[k]={L,s:[b.index,thin(b,.26,.03)].map(ix=>{const g=new THREE.InstancedBufferGeometry();for(const n of['position','normal','uv'])g.setAttribute(n,b.attributes[n]);g.setIndex(ix);const p=new THREE.InstancedBufferAttribute(new Float32Array(L.length*4),4),r=new THREE.InstancedBufferAttribute(new Float32Array(L.length*4),4);p.setUsage(THREE.DynamicDrawUsage);r.setUsage(THREE.DynamicDrawUsage);g.setAttribute('iP',p);g.setAttribute('iQ',r);g.instanceCount=0;return{p,r,g,n:0,m:mk(g,FISH_V,FISH_F,{uAt:{value:TEX.life_c},uSpc:{value:KIND[k][2]},uAn:{value:new THREE.Vector4(KIND[k][0],KIND[k][1],0,h.L)}})}})}}
-    const rg=unpack(u,LIFEH.groups.find(g=>g.n==='reef'));const reef=mk(rg,REEF_V,REEF_F,{uReef:G.uReef,uNoise:G.uNoise});reef.matrix.makeScale(1.12,1.12,1.12).setPosition(g0[0],gb,g0[1]);reef.matrixWorld.copy(reef.matrix);reef.userData.reef=1;
-    for(const [x,z,a,s] of [[-2.3,6.9,1.1,1.15],[5.9,-9.6,2.6,1.25],[-3.1,-11.4,4.1,1.1],[9.2,3.2,.4,1.2]]){const o=mk(rg,REEF_V,REEF_F,{uReef:G.uReef,uNoise:G.uNoise});o.matrix.makeRotationY(a).scale(new THREE.Vector3(s,s*.86,s)).setPosition(x,bed(x,z)-.05,z);o.matrixWorld.copy(o.matrix);o.userData.far=[x,z];reefs.push(o)}
-    rlo=rg.clone();rlo.setIndex(thin(rg,.24,.03));rhi=rg;
+    const rg=unpack(u,LIFEH.groups.find(g=>g.n==='reef'));const reef=mk(rg,REEF_V,REEF_F,{uRa:{value:TEX.life2_c},uNoise:G.uNoise});reef.matrix.makeScale(1.12,1.12,1.12).setPosition(g0[0],gb,g0[1]);reef.matrixWorld.copy(reef.matrix);reef.userData.far=g0;reefs.push(reef);
+    for(const [x,z,a,s] of [[-2.3,6.9,1.1,1.15],[5.9,-9.6,2.6,1.25],[-3.1,-11.4,4.1,1.1],[9.2,3.2,.4,1.2]]){const o=mk(rg,REEF_V,REEF_F,{uRa:{value:TEX.life2_c},uNoise:G.uNoise});o.matrix.makeRotationY(a).scale(new THREE.Vector3(s,s*.86,s)).setPosition(x,bed(x,z)-.05,z);o.matrixWorld.copy(o.matrix);o.userData.far=[x,z];reefs.push(o)}
+    rlo=rg.clone();rlo.setIndex(thin(rg,.22,.02));rhi=rg;
     ready=true}
   const reefs=[];let rlo=null,rhi=null;
   /* ----- piles and the lower stairs, in the water ----- */
@@ -79,12 +79,13 @@ export function makeSea({scene,renderer,S,SEA,G,TEX,unpack,LIFEH,bytes,yc,low,WE
         const X=a.x-cx,Z=a.z-cz,d2=X*X+Z*Z;if(d2>R*R)continue;if(X*fx+Z*fz<-1.6-.1*Math.sqrt(d2)&&d2>9)continue;
         const Q=SS[d2<near?0:1],p=Q.p,r=Q.r,o=Q.n*4;p.array[o]=a.x;p.array[o+1]=a.y;p.array[o+2]=a.z;p.array[o+3]=a.sc;r.array[o]=a.yaw+(a.sway?.12*Math.sin(t*.9+a.sd*2):0);r.array[o+1]=(a.pit||0)+(a.sway?.10*Math.sin(t*1.1+a.sd):0);r.array[o+2]=a.ph;r.array[o+3]=KIND[k][0]===3?(a.roll||0):KIND[k][0]===2?1:KIND[k][0]===1?.8:k==='shark'?.75:Math.min(1.25,.45+(a.spd||0)*1.3);Q.n++}
       for(const Q of SS){Q.g.instanceCount=Q.n;Q.m.visible=Q.n>0;if(Q.n)Q.p.needsUpdate=Q.r.needsUpdate=true}}}
+  const corals=cam=>{for(const o of reefs){const d=Math.hypot(o.userData.far[0]-cam.position.x,o.userData.far[1]-cam.position.z);o.visible=dive||d<(low?13:20);o.geometry=d<(low?3.8:5.5)?rhi:rlo}};
   const extra=[];                                // bathers and others add their own draw step here
   return{U,get rt(){return rt},bed,wave,load,stairs,extra,g0,gb,PL,uRefr,mk,sh,animals:A,get ready(){return ready},get dive(){return dive},
     size(w,h,glass){const i=+!!glass,r=rts[i]||=mkRT(low?2:4);if(r!==rt){rt=r;kept=false}G.uUW.value=rt.texture;const k=glass?1:low?.6:.66,a=Math.max(8,Math.round(w*k)),b=Math.max(8,Math.round(h*k));if(rt.width!==a||rt.height!==b){rt.setSize(a,b);kept=false}},
     /* above water: draw the under-water world into its own picture; the sea then bends it */
-    draw(cam,dt,on,skip){G.uUWK.value=0;if(dive){uRefr.value=0;if(ready)animals(dt,cam);kept=false;return}if(!on){kept=false;return}if(skip&&kept){late+=dt;G.uUWK.value=1;return}      // slow cards draw it every other frame and show the last picture in between
-      if(ready)animals(dt+late,cam);late=0;kept=true;uRefr.value=1;for(const o of reefs){const d=Math.hypot(o.userData.far[0]-cam.position.x,o.userData.far[1]-cam.position.z);o.visible=d<(low?13:20);o.geometry=d<(low?3.5:5.5)?rhi:rlo}
+    draw(cam,dt,on,skip){G.uUWK.value=0;if(dive){uRefr.value=0;if(ready){animals(dt,cam);corals(cam)}kept=false;return}if(!on){kept=false;return}if(skip&&kept){late+=dt;G.uUWK.value=1;return}      // slow cards draw it every other frame and show the last picture in between
+      if(ready)animals(dt+late,cam);late=0;kept=true;uRefr.value=1;corals(cam);
       for(const o of dv)o.visible=false;const ac=renderer.autoClear,c=renderer.getClearColor(new THREE.Color()),al=renderer.getClearAlpha();renderer.setClearColor(0,0);renderer.setRenderTarget(rt);renderer.autoClear=true;renderer.clear();renderer.render(U,cam);renderer.setRenderTarget(null);renderer.setClearColor(c,al);renderer.autoClear=ac;G.uPV.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);G.uUWK.value=1},
     /* below water the same things are drawn directly */
     setDive(v){if(v===dive)return;dive=v;G.uUw.value=v?1:0;uRefr.value=v?0:1;for(const o of dv)o.visible=v;for(const o of reefs)o.visible=true;seaMesh.material=v?under:top;if(v)scene.add(U);else{scene.remove(U)}}}}

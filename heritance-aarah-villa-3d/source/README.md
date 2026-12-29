@@ -23,7 +23,7 @@ Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
 1. `edit4.py`: takes the finished villa apart where things have to move (doors, drawers, cupboards), opens the slab under the glass floor, removes ladder, bowl, old taps and shower. Then `exp.py`, `pack.sh`
 2. `goods.py`, `v4.py`, `v4bake.py -- day .45`, `v4bake.py -- dusk .45`, `v4exp.py`, `node web/v4enc.mjs`: drawers and contents, taps, shower, sea stairs, J3D board, each with its own light
 3. `tvcard.py`: the maker's card on the television
-4. `life/fishmake.py` to `fishmake4.py`, `reef.py`, `lifexp.py`, `node web/genc.mjs life`: fish, rays, sharks, seahorses, starfish, coral garden
+4. `life/fishmake.py` to `fishmake4.py`, `reef2.py` (coral pictures), `reef2g.py` (coral meshes), `lifexp2.py`, `node web/genc.mjs life`: fish, rays, sharks, seahorses, starfish, coral garden
 5. `ppl/clips.py`, `cast.py`, `rbp.py`, `export.py`, `dogp.py`, `veh.py`, `pack.py`, `node web/pplenc.mjs`: guests, dog, bicycles, golf cart and their motions. The scripts need the Rocketbox, MakeHuman and CMU downloads named in `THIRD-PARTY.md`
 6. `snd/synth.py`: taps, bath, shower, drawers, doors, splashes, bell and cart, all calculated
 
@@ -34,10 +34,11 @@ Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
 ## What changed from version 3
 - Walking is 40 % faster. The bathroom ladder, the bowl on the jetty, the lantern on the deck and the candles on the floor are gone.
 - Doors, drawers, cupboards, mini bar, taps, bath and shower work, with sound.
-- The glass floor is clear. Fish, rays, small sharks, seahorses and starfish live below it and in the lagoon. Light is bent by the water as it should be.
+- The glass floor is clear. Below it lies a coral garden: table, staghorn, brain and boulder corals, a sea anemone and giant clams. Fish, rays, small sharks, seahorses and starfish live there and in the lagoon. Light is bent by the water as it should be.
 - Visitors can take the stairs into the sea, swim and dive.
 - Guests walk and cycle on the jetty, a butler drives a golf cart, families and a dog swim by the neighbouring villas. They make way for each other and for the visitor.
 - The television and a board on the hut wall show the maker's name and open WhatsApp.
+- The picture is as sharp as the graphics card allows: the page measures its speed at the start, keeps walking smooth, and goes to full sharpness when the visitor stands still.
 
 ## What changed from version 2
 - Woods, wicker, leather, fruit and metals use measured values or new photo scans, matched to colours in the video.

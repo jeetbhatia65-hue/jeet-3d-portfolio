@@ -17,7 +17,7 @@ Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
 **What you can do**
 - Slide the glass doors, open the front door, wardrobes, every drawer and the mini bar.
 - Turn on both basin taps, the bath and the rain shower. All have sound.
-- Look through the glass floor at stingrays, baby sharks, seahorses, starfish and reef fish.
+- Look through the glass floor at a coral garden with stingrays, baby sharks, seahorses, starfish, clownfish and reef fish.
 - Take the stairs into the lagoon, swim and dive.
 - Meet guests on the jetty: walkers, cyclists, and a golf cart with a butler at the wheel. Families swim beside the neighbouring villas.
 - Tap the television or the board on the hut wall to chat with the maker on WhatsApp.
