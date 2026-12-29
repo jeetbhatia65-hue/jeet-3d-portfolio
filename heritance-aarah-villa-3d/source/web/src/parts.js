@@ -2,25 +2,26 @@
 import * as THREE from 'three';
 const R=Math.PI/180;
 export function makeParts({scene,S,V,move,camera,inner,Sound,UI,onWater,link,zoneNow,actions}){
-  const MV={...move,deckL:['s',.33,0],deckR:['s',-.50,0],side:['s',0,-.69],mirr:['s',0,-.70],bdoor:['s',-.48,0],entry:['h',.43,.33,97],shdoor:['h',2.05,-.49,-24],wcdoor:['h',2.055,.405,-16],
+  const MV={...move,deckL:['s',.33,0],deckR:['s',-.50,0],side:['s',0,-.69],mirr:['s',0,-.70],bdoor:['s',-.48,0],entry:['h',.43,.33,0,-90],shdoor:['h',2.05,-.49,-23.2,68],wcdoor:['h',2.055,.405,-15.4,77],      /* hinge, angle at rest, angle when used: the front door rests open on the porch, the glass doors rest shut */
+   
     tapA:['l',3.632,.722,-19],tapB:['l',3.632,.722,-19],tapT:['l',3.438,.618,-24],shk:['l',1.0575,.822,-70]};
   const P={},M=new THREE.Matrix4(),A=new THREE.Matrix4(),B=new THREE.Matrix4();
   const mat=(n,t)=>{const m=MV[n];if(!m)return M.identity();
     if(m[0]==='s')return M.makeTranslation(m[1]*S*t,0,-m[2]*S*t);
-    if(m[0]==='h'){const x=m[1]*S,z=-m[2]*S;return M.makeTranslation(x,0,z).multiply(A.makeRotationY(m[3]*R*t)).multiply(B.makeTranslation(-x,0,-z))}
+    if(m[0]==='h'){const x=m[1]*S,z=-m[2]*S,a=m.length>4?m[3]+(m[4]-m[3])*t:m[3]*t;return M.makeTranslation(x,0,z).multiply(A.makeRotationY(a*R)).multiply(B.makeTranslation(-x,0,-z))}
     const x=m[1]*S,y=m[2]*S;return M.makeTranslation(x,y,0).multiply(A.makeRotationZ(m[3]*R*t)).multiply(B.makeTranslation(-x,-y,0))};
   const part=n=>P[n]||(P[n]={n,o:[],t:0,to:0,dur:.8,m:new THREE.Matrix4(),box:new THREE.Box3()});
   const add=(n,o)=>{const p=part(n);o.updateMatrixWorld(true);o.userData.base=o.matrixWorld.clone();if(o.parent!==scene)scene.add(o);o.matrixAutoUpdate=false;p.o.push(o);if(!o.userData.nobox){const b=new THREE.Box3().setFromObject(o);p.box.union(b)}o.matrix.copy(o.matrixWorld);place(p)};
-  const place=p=>{const e=p.t*p.t*(3-2*p.t);p.m.copy(mat(p.n,e));for(const o of p.o){o.matrix.multiplyMatrices(p.m,o.userData.base);o.matrixWorld.copy(o.matrix)}};
+  const place=p=>{const e=p.t*p.t*(3-2*p.t);p.m.copy(mat(p.n,e));for(const o of p.o){o.matrix.multiplyMatrices(p.m,o.userData.base);o.matrixWorld.copy(o.matrix);o.userData.relight?.(e)}};
   /* list of things: parts that move together, words for closed / open, where they can be used from, sound */
   const T=[],it=(id,p,l,z,o={})=>T.push({id,p,l,z,on:false,reach:2.6,pad:.012,ic:'hand',...o});
   it('deck',['deckL','deckR'],['Slide the doors shut','Slide the doors open'],['bed','deck'],{dur:1.7,snd:'slide',reach:3.4,ic:'door'});
   it('side',['side'],['Slide the door open','Slide the door shut'],['bed','sun'],{dur:1.6,snd:'slide',reach:2.6,ic:'door'});
   it('mirr',['mirr'],['Close the bathroom','Open the bathroom'],['bed','bath'],{dur:1.5,snd:'slide',reach:2.2,ic:'door'});
   it('bdoor',['bdoor'],['Slide the door shut','Slide the door open'],['bath','sun'],{dur:1.4,snd:'slide',reach:2.4,ic:'door'});
-  it('entry',['entry'],['Close the front door','Open the front door'],['porch','bed'],{dur:1.5,snd:'door',reach:2.4,ic:'door'});
-  it('shdoor',['shdoor'],['Close the shower door','Open the shower door'],['bath'],{dur:.9,snd:'glass',reach:2.1,ic:'door'});
-  it('wcdoor',['wcdoor'],['Close the glass door','Open the glass door'],['bath'],{dur:.9,snd:'glass',reach:2.1,ic:'door'});
+  it('entry',['entry'],['Close the front door','Open the front door'],['porch','bed'],{dur:1.7,snd:'door',reach:2.4,ic:'door'});
+  it('shdoor',['shdoor'],['Open the shower door','Close the shower door'],['bath'],{dur:1.3,snd:'glass',reach:2.1,ic:'door'});
+  it('wcdoor',['wcdoor'],['Open the toilet door','Close the toilet door'],['bath'],{dur:1.4,snd:'glass',reach:2.1,ic:'door'});
   it('fridge',['fridge'],['Open the mini bar fridge','Close the fridge'],['bed'],{dur:1,snd:'fridge',show:['cabF'],face:'z'});
   [4,3,2,1].forEach((k,i)=>it('dr'+k,['dr'+k],['Open the drawer','Close the drawer'],['bed'],{dur:.75,snd:'drawer',show:['dr'+k],face:'z'}));
   it('dL',['dL'],['Open the cupboard','Close the cupboard'],['bed'],{dur:1.1,snd:'door',show:['cabL']});
@@ -55,14 +56,18 @@ export function makeParts({scene,S,V,move,camera,inner,Sound,UI,onWater,link,zon
     if(t.act){actions[t.act]?.(t);return}
     t.on=!t.on;if(t.water){onWater(t.water,t.on)}else Sound.play(t.snd,t.on);
     for(const n of t.p){const p=part(n);p.to=t.on?1:0;p.dur=t.dur}refresh()}
+  /* at once, without movement or sound */
+  function snap(id,on){const t=by[id];if(!t||!!t.on===on)return;t.on=on;if(t.water)onWater(t.water,on);for(const n of t.p){const p=part(n);p.to=p.t=on?1:0;p.dur=t.dur;place(p)}refresh()}
   function step(dt,pos){let mv=false;for(const n in P){const p=P[n];if(p.t===p.to)continue;mv=true;const d=dt/p.dur;p.t=p.t<p.to?Math.min(p.to,p.t+d):Math.max(p.to,p.t-d);place(p);if(p.t===p.to&&!p.to)refresh()}
     // drawers and cupboard doors close behind the visitor
-    for(const t of T)if(t.on&&t.show){const c=center(t);if(Math.hypot(pos.x*S-c.x,-pos.y*S-c.z)>4.6)act(t)}return mv}
+    for(const t of T)if(t.on&&t.show){const c=center(t);if(Math.hypot(pos.x*S-c.x,-pos.y*S-c.z)>6.6)act(t)}return mv}
   const cc=new THREE.Vector3();function center(t){if(t.at)return cc.copy(t.at);const [b,m]=boxOf(t)[0]||[t.box];if(!b)return cc.set(0,-99,0);b.getCenter(cc);if(t.face==='z')cc.z=b.min.z;else if(t.face==='x')cc.x=b.min.x;if(m)cc.applyMatrix4(m);return cc}
   /* what stands in the way while doors are shut (plan units: x0 x1 y0 y1) */
   function blocks(){const o=[],e=n=>P[n]?P[n].t:0;const L=e('deckL'),Rr=e('deckR');if(P.deckL){o.push([-.95+.33*L,-.27+.33*L,5.03,5.19],[.56-.50*Rr,1.24-.50*Rr,5.03,5.19])}
     {const k=e('side');if(k>0){o.push([2.0,2.16,2.38,3.20])}else o.push([2.0,2.16,2.38,3.92])}
     {const k=e('mirr');if(k>.02)o.push([1.94,2.02,1.72-.70*k,2.42-.70*k])}
     {const k=e('bdoor');if(k>.02)o.push([2.62-.48*k,3.12-.48*k,2.33,2.42])}
-    if(e('entry')>.5)o.push([-.24,.43,.30,.38]);if(e('shdoor')>.5)o.push([2.03,2.07,-.98,-.49]);if(e('wcdoor')>.5)o.push([2.03,2.07,-.30,.40]);o.push([2.035,2.065,-1.26,-.98]);return o}
-  return{P,T,by,add,part,pick,act,step,words,center,usable,blocks,refresh,vis,place,set loaded(v){loaded=v;refresh()},get loaded(){return loaded}}}
+    o.push(e('entry')>.5?[-.24,.43,.30,.38]:[.385,.46,-.31,.33]);      // front door: shut in its frame, or standing on the porch
+    o.push(e('shdoor')<.5?[2.03,2.07,-1.0,-.49]:[2.05,2.40,-.505,-.475]);o.push(e('wcdoor')<.5?[2.03,2.07,-.30,.40]:[2.05,2.47,.385,.425]);      // the last bit of an open glass door does not stop anybody
+    o.push([2.035,2.065,-1.26,-.98]);return o}
+  return{P,T,by,add,part,pick,act,snap,step,words,center,usable,blocks,refresh,vis,place,set loaded(v){loaded=v;refresh()},get loaded(){return loaded}}}

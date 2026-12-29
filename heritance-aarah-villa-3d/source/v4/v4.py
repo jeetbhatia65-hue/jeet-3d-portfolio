@@ -278,4 +278,5 @@ with N('sea','out',0):
     for y in(6.60,7.25): beam((2.52,y,-1.495),(.70,y,-3.045),.04,.13,'rail',A)
     for y in(6.565,7.285): cyl((.98,y,-3.95),(.98,y,-2.62),.034,'rail',A,seg=12)      # posts at the foot of the stairs
 exec(open('/home/claude/v4sign.py').read())
+exec(open('/home/claude/v5.py').read())
 exec(open('/home/claude/v4save.py').read())

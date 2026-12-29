@@ -6,7 +6,7 @@ sys.path.insert(0,'/home/claude')
 from parts4 import *
 S=1.33;A=sys.argv[sys.argv.index('--')+1:];DUSK=A[0]=='dusk';Q=float(A[1]);ONLY=A[2].split(',') if len(A)>2 else None
 bpy.ops.wm.open_mainfile(filepath='/home/claude/build/villa.blend');exec(open('/home/claude/v4add.py').read());exec(open('/home/claude/open4.py').read())
-opened(bpy.data.objects,True)
+opened(bpy.data.objects,True);exec(open('/home/claude/old5.py').read());without_old(bpy.data.objects)
 N=v4add('*',DUSK);J=json.load(open('/home/claude/build/v4.json'))
 sc=bpy.context.scene;sc.render.engine='CYCLES';c=sc.cycles;c.max_bounces=6;c.diffuse_bounces=5;c.use_adaptive_sampling=False;c.caustics_reflective=False;c.caustics_refractive=False;c.sample_clamp_indirect=6
 DK=json.load(open('/home/claude/b2/dusk.json'))
@@ -29,11 +29,11 @@ def emis(on):
     for n_,v in EM: n_.inputs[1].default_value=v if on else 0
 RES={};POSE={k:v['pose'] for k,v in J.items()};c.bake_type='DIFFUSE'
 for o in N.values(): at=o.data.color_attributes.new('BK','FLOAT_COLOR','POINT');o.data.color_attributes.active_color=at
-for pose in (0,1,2,3,4,9):
+for pose in (0,1,2,3,4,5,9):
     L=[k for k in N if (POSE[k]==pose if pose!=9 else k=='sea') and not (pose==0 and k=='sea') and (ONLY is None or k in ONLY)]
     if not L: continue
     SEA.hide_render=pose==9
-    for k,o in N.items(): o.hide_render=not(k in L or POSE[k]==0);o.matrix_world=moved(k,.92 if k!='fridge' else 1) if (POSE[k]==pose and pose) or k=='fridge' else Matrix.Identity(4)
+    for k,o in N.items(): o.hide_render=not(k in L or POSE[k]==0) or (pose==5 and k=='entry');o.matrix_world=moved(k,.92 if k!='fridge' else 1) if (POSE[k]==pose and pose) or k=='fridge' else Matrix.Identity(4)
     bpy.context.view_layer.update();bpy.ops.object.select_all(action='DESELECT')
     for k in L: N[k].select_set(True)
     bpy.context.view_layer.objects.active=N[L[0]]

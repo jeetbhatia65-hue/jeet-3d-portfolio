@@ -1,4 +1,4 @@
-# Heritance Aarah villa walkthrough, version 4: source
+# Heritance Aarah villa walkthrough, version 5: source
 
 Independent recreation measured from the reference video. Not an official resort site.
 Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
@@ -9,6 +9,8 @@ Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
 - `build/`: `villa.blend`, `hm.blend` (honeymoon props), compressed models (`villa.opt.glb`, `props.opt.glb`, `hm.bin`), colliders (`col.json`), tour route (`path.json`), light levels (`lm.json` day, `lm2.json` sunset).
 - `b2/`: finished textures and light maps (`tex/`), wave settings (`sea.json`), sunset sun position (`dusk.json`).
 - `material-maker/`: `resort_wicker.ptex`, the editable wicker material.
+- `v5/`: everything new in version 5: doors, bottles, snorkel set, light for them, butler (`ppl/`).
+- `voice/`: what the butler says, word times, and the scripts that make the recordings.
 - `v4/`: everything new in version 4: moving parts, taps, shower, sign, sea life (`life/`), guests and vehicles (`ppl/`), sounds (`snd/`).
 
 ## Order to rebuild everything
@@ -27,9 +29,22 @@ Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
 5. `ppl/clips.py`, `cast.py`, `rbp.py`, `export.py`, `dogp.py`, `veh.py`, `pack.py`, `node web/pplenc.mjs`: guests, dog, bicycles, golf cart and their motions. The scripts need the Rocketbox, MakeHuman and CMU downloads named in `THIRD-PARTY.md`
 6. `snd/synth.py`: taps, bath, shower, drawers, doors, splashes, bell and cart, all calculated
 
+### New in version 5
+1. `tags.py`, `v5.py` (called by `v4.py`): front door that opens onto the porch, frosted toilet door, bottles, glasses, snorkel set. `old5.py`, `bake6.py`, `merge6.py`, `lm2.py`: new light only where these things changed it. Then `v4exp.py`, `node web/v4enc.mjs`
+2. `ppl/btlclips.py`, `ppl/btlmesh.py`, `ppl/btlpack.py`, `node web/btlenc.mjs`: the butler (Rocketbox Business_Male_06): 52 joints, 23 face shapes, motion-captured walk and gestures
+3. `lightprobes.py`: measures the light at 51 places in the page itself (day and sunset), so that he is lit like the room he stands in
+4. `voice/g2p.py`, `voice/tts.py`, `voice/make.py`: the recordings from `voice/script.json`, with word times and mouth shapes in `voice/voice.json`. Needs the Kokoro model files. `check.py` and `wer.py` listen to them with speech recognition
+5. In `web/src/`: `gait.js` (walking for everybody: the foot on the ground stays put), `butler.js` (body, face, hands, light, shadow), `escort.js` (the visit, stop by stop, and his company for a guest who explores alone), `voice.js` (sound, text and mouth in step)
+
 ## Views
 - `?view=sunset`, `?view=honeymoon` or `?view=sunset,honeymoon` at the end of the link opens the page that way.
 - Light maps: `lm_*` day, `ls_*` sunset, `hx_*` contact shade and candle glow of the honeymoon props.
+
+## What changed from version 4
+- A butler shows the villa and explains it by voice. He opens doors, cupboards, fridge and taps by hand. The camera follows him; the guest can look around at any time.
+- The front door opens onto the porch instead of into the wall. Shower and toilet doors open fully (about 90 degrees). The toilet door is frosted glass.
+- Nobody glides any more: the recorded walks had been moved twice. Steps now follow the real speed, and a standing guest who turns takes steps.
+- The mini bar shows what the resort lists for an Ocean Villa: two bottles of wine, a sparkling wine on ice, two bottles of spirits, coffee and tea. A snorkel set hangs at the steps into the sea.
 
 ## What changed from version 3
 - Walking is 40 % faster. The bathroom ladder, the bowl on the jetty, the lantern on the deck and the candles on the floor are gone.
@@ -56,7 +71,7 @@ Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
 - Objects on shelves, the TV picture, and the swirl and bird artwork (same style, not a trace).
 - The day sky has more clouds than the day in the video.
 - The sunset and the honeymoon set-up are not in the video. The direction of the sunset is a choice, not a measurement.
-- Guests, animals, vehicles and the contents of drawers are invented. Only a few cupboard shelves are visible in the video.
+- Butler, guests, animals, vehicles and the contents of drawers are invented. Only a few cupboard shelves are visible in the video.
 - Guest name and logos were left out.
 
 ## Not modelled
@@ -68,5 +83,5 @@ Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
 - Physically Based (physicallybased.info, CC0): measured values for metals, porcelain, concrete and blacks
 - Material Maker (materialmaker.org, MIT): used to design the wicker
 - Three.js, meshoptimizer (MIT)
-- People, animals and motions: see `THIRD-PARTY.md`
+- People, voice, animals and motions: see `THIRD-PARTY.md`
 - The original scans are not in this package. Download them by the names above into `dl/ph/`, `dl/acg/` and `dl/m/` if you want to remake the textures.

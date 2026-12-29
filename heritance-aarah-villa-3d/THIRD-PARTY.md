@@ -2,8 +2,10 @@
 
 | What | Where it comes from | Licence |
 | --- | --- | --- |
-| Butler, one cyclist, two children, beagle; walking, talking, waving and sitting motions | Microsoft Rocketbox Avatar Library, https://github.com/microsoft/Microsoft-Rocketbox | MIT, text below |
+| Butler who shows the villa (Business_Male_06, clothes recoloured), golf cart driver, one cyclist, two children, beagle; walking, talking, gesturing, waving and sitting motions | Microsoft Rocketbox Avatar Library, https://github.com/microsoft/Microsoft-Rocketbox | MIT, text below |
 | Bodies, skins and hair of the other guests | MakeHuman core assets, http://www.makehumancommunity.org | CC0 1.0 |
+| The butler's voice | made with Kokoro v1.0, https://github.com/hexgrad/kokoro, from two of its own voices. Not the voice of a real person | Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0 |
+| Pronunciation for the voice | misaki, https://github.com/hexgrad/misaki | MIT (Kokoro and misaki are tools; they are not part of this page) |
 | Swimming motions | CMU Graphics Lab Motion Capture Database, http://mocap.cs.cmu.edu (created with funding from NSF EIA-0196217) | Free to use |
 | Body shapes of some reef fish and the shark, repainted and changed | BabylonJS Assets, https://github.com/BabylonJS/Assets | CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ |
 | Scale pattern of one fish | Barramundi Fish, Khronos glTF Sample Assets | CC0 1.0 |
