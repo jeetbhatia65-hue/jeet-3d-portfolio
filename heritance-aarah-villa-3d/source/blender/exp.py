@@ -19,8 +19,21 @@ for v in vs:      # and never inside the bed cover
     if h is not None and abs(h.x-.11*1.33)<1.1 and (h.x-c.x)*sg>-.005: c.x=h.x+sg*.005;nf+=1
 print('runner moved out',nf)
 print('runner verts',len(vs))
+# version 4: doors and drawers become parts of their own (they keep their place in the light maps)
+import sys,bmesh,json;sys.path.insert(0,'/home/claude')
+from parts4 import *
+exec(open('/home/claude/open4.py').read())
+def split(o,idx,name):
+    sel=set(idx);bpy.ops.object.select_all(action='DESELECT');d=o.copy();d.data=o.data.copy();bpy.context.scene.collection.objects.link(d);d.name=name
+    bm=bmesh.new();bm.from_mesh(d.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.index not in sel],context='FACES');bm.to_mesh(d.data);bm.free();used={p.material_index for p in d.data.polygons}
+    drop(o,sorted(sel));return d
+B4=bpy.data.objects
+for n,L in PARTS.items():
+    for a,b,m,f in L:
+        i=faces(B4[a],b,m,f);assert i,(n,a);split(B4[a],i,f'{a}~{n}')
+print('hollowed',hollow(B4))
 for f,names in(('villa',('bed','bath')),('props',('furn','extf','ext','jet'))):
     bpy.ops.object.select_all(action='DESELECT')
     for o in bpy.data.objects:
-        if o.type=='MESH' and (o.name in names or (f=='villa' and o.name.startswith('G_'))): o.hide_set(False);o.select_set(True)
+        if o.type=='MESH' and (o.name.split('~')[0] in names or (f=='villa' and o.name.startswith('G_'))): o.hide_set(False);o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=f'/home/claude/build/{f}.glb',use_selection=True,export_format='GLB',export_yup=True,export_apply=False,export_materials='EXPORT',export_image_format='NONE',export_normals=True,export_texcoords=True,export_animations=False,export_skins=False,export_morph=False)

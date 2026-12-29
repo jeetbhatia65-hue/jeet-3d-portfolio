@@ -2,11 +2,15 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {Reflector} from 'three/addons/objects/Reflector.js';
-import {MD,LMAX,LMAX2,COL,PATH,SEAD,DUSK,HMH} from './data.js';
+import {MD,LMAX,LMAX2,COL,PATH,SEAD,DUSK,HMH,V4H,LIFEH} from './data.js';
 import {COMMON,VERT,FRAG,THATCH_F,SKY_F,SEA_V,SEA_F,FLAME_V,FLAME_F,TUB_F} from './glsl.js';
 import {thatchGeo,buildNeighbours} from './outside.js';
 import {UI} from './ui.js';
 import {Sound} from './sound.js';
+import {makeParts} from './parts.js';
+import {makeWater} from './water.js';
+import {makeSea} from './sealife.js';
+import {makePeople} from './people.js';
 
 const S=1.33, Q=new URLSearchParams(location.search);
 export const V=(x,y,z=0)=>new THREE.Vector3(x*S,z*S,-y*S);      // villa plan units -> world
@@ -26,7 +30,7 @@ const EYE=1.55;
 
 /* ---------- assets (embedded, so the file opens by double-click) ---------- */
 const A=window.ASSETS||{},VER=window.VER||'';
-const ALL=window.FILES||Object.keys(A),LAZY={day:/^(lm_|sky\.)/,dusk:/^(ls_|sky2)/,hm:/^(hx_|petal|leaf|lantern|hm\.)/},have={day:!VIEW.dusk,dusk:VIEW.dusk,hm:VIEW.hm};   // the other light and the honeymoon props load when they are first asked for
+const ALL=window.FILES||Object.keys(A),LAZY={day:/^(lm_|sky\.)/,dusk:/^(ls_|sky2)/,hm:/^(hx_|petal|leaf|lantern|hm\.)/,snd:/^snd_/,sea:/^life/,box:/^(v4b\.|goods)/,ppl:/^ppl/},have={day:!VIEW.dusk,dusk:VIEW.dusk,hm:VIEW.hm,snd:false,sea:false,box:false,ppl:false};   // the other light and the honeymoon props load when they are first asked for
 const keys=ALL.filter(k=>Object.keys(LAZY).every(s=>!LAZY[s].test(k)||have[s]));let done=0;const total=keys.length+5;
 const tick0=()=>{done++;UI.progress(done/total)},tick=tick0;
 const b64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
@@ -49,7 +53,8 @@ async function loadTextures(only,tick=tick0){
     let bmp=await createImageBitmap(new Blob([await bytes(k)],{type:k.endsWith('.jpg')?'image/jpeg':'image/webp'}),o);
     const n=k.replace(/\.\w+$/,'');
     if(n==='seaA'||n==='seaB'){TEX[n]=frames(bmp);tick();return}
-    if(small&&bmp.width>1024&&!/^l[ms]_/.test(n))bmp=await createImageBitmap(bmp,{resizeWidth:bmp.width/2,resizeHeight:bmp.height/2,resizeQuality:'high',...o});
+    if(small&&/^ppl_/.test(n))bmp=await createImageBitmap(bmp,{resizeWidth:bmp.width/2,resizeHeight:bmp.height/2,resizeQuality:'high',...o});
+    if(small&&bmp.width>1024&&!/^(l[ms]_|tv_)/.test(n))bmp=await createImageBitmap(bmp,{resizeWidth:bmp.width/2,resizeHeight:bmp.height/2,resizeQuality:'high',...o});
     const t=new THREE.Texture(bmp);t.flipY=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=WEAK&&n.endsWith('_n')?1:/^(floor|deck|jetty|siding|thatch|btile)/.test(n)?an:WEAK?2:/^(plaster|stucco|sand|reef|conc)/.test(n)?2:Math.min(4,an);
     if(/_[ca]$/.test(n)||/^l[ms]_/.test(n))t.colorSpace=THREE.SRGBColorSpace;
     if(/^(l[ms]|hx)_/.test(n)){t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.anisotropy=2;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter}
@@ -72,18 +77,19 @@ function noiseTex(){ // tileable RGB value noise used by sky and sea
   const t=new THREE.DataTexture(d,n,n);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t}
 
 
-const G={uTime:{value:0},uSun:{value:SUN},uEV:{value:1},uOut:{value:1},uIn:{value:1},uLin:{value:0},uRes:{value:new THREE.Vector2(1,1)},uSky:{value:null},uNoise:{value:null},uMask:{value:null},uMaskM:{value:new THREE.Matrix4()},uA:{value:null},uB:{value:null},uSand:{value:null},uReef:{value:null},uSl:{value:new THREE.Vector2()},uCamOut:{value:0}};
+const G={uRp:{value:new Float32Array(48)},uRg:{value:new Float32Array(8)},uUW:{value:null},uUWK:{value:0},uPV:{value:new THREE.Matrix4()},uGf:{value:new THREE.Vector4(.09,-4.45,4.2,1)},uGfC:{value:new THREE.Vector3()},uGz:{value:0},uUw:{value:0},uFogA:{value:new THREE.Vector3(.185,.072,.054)},uFogC:{value:new THREE.Vector3()},uTime:{value:0},uSun:{value:SUN},uEV:{value:1},uOut:{value:1},uIn:{value:1},uLin:{value:0},uRes:{value:new THREE.Vector2(1,1)},uSky:{value:null},uNoise:{value:null},uMask:{value:null},uMaskM:{value:new THREE.Matrix4()},uA:{value:null},uB:{value:null},uSand:{value:null},uReef:{value:null},uSl:{value:new THREE.Vector2()},uCamOut:{value:0}};
 const v3=(...a)=>({value:new THREE.Vector3(...a)});
-const LITS=[{uSunC:[1.75,1.66,1.50],uAmb0:[.288,.302,.302],uAmb1:[.612,.706,.864],uSkyK:[3.22,3.46,3.84],uHalo:[1,.93,.82],uDisc:[18,16,13],uIsl:[.42,.55,.62],uSeaL:[1.155,1.10,1.012],uSeaA:[.34,.42,.50],uScat:[.060,.130,.182],uFar:[.088,.158,.228],uGl:[1,.95,.86],uNd:[1,1,1],uNs:[1.05,1.05,1.05]},
- {uSunC:[.40,.196,.080],uAmb0:[.085,.066,.062],uAmb1:[.200,.172,.180],uSkyK:DUSK.K,uHalo:[1.5,.60,.15],uDisc:[26,11.5,2.9],uIsl:[.085,.060,.075],uSeaL:[.24,.13,.07],uSeaA:[.075,.072,.098],uScat:[.012,.030,.046],uFar:[.020,.032,.058],uGl:[.62,.27,.08],uNd:[.60,.525,.55],uNs:[.86,.82,.84]}];
+const LITS=[{uSunC:[1.75,1.66,1.50],uAmb0:[.288,.302,.302],uAmb1:[.612,.706,.864],uSkyK:[3.22,3.46,3.84],uHalo:[1,.93,.82],uDisc:[18,16,13],uIsl:[.42,.55,.62],uSeaL:[1.155,1.10,1.012],uSeaA:[.34,.42,.50],uScat:[.060,.130,.182],uFar:[.088,.158,.228],uGl:[1,.95,.86],uNd:[1,1,1],uNs:[1.05,1.05,1.05],uGfC:[.30,.305,.285],uFogC:[.050,.250,.335]},
+ {uSunC:[.40,.196,.080],uAmb0:[.085,.066,.062],uAmb1:[.200,.172,.180],uSkyK:DUSK.K,uHalo:[1.5,.60,.15],uDisc:[26,11.5,2.9],uIsl:[.085,.060,.075],uSeaL:[.24,.13,.07],uSeaA:[.075,.072,.098],uScat:[.012,.030,.046],uFar:[.020,.032,.058],uGl:[.62,.27,.08],uNd:[.60,.525,.55],uNs:[.86,.82,.84],uGfC:[.36,.50,.50],uFogC:[.030,.105,.150]}];
 const LMT=at=>TEX[(VIEW.dusk?'ls_':'lm_')+at],LMX=at=>(VIEW.dusk?LMAX2:LMAX)[at];
-for(const k in LITS[0])G[k]=v3(...LITS[+VIEW.dusk][k]);
-const SHARED=['uTime','uSun','uEV','uOut','uIn','uLin','uRes','uSky','uSunC','uAmb0','uAmb1','uSkyK'];
+for(const k in LITS[0]){const v=v3(...LITS[+VIEW.dusk][k]);if(G[k])G[k].value.copy(v.value);else G[k]=v}
+const SHARED=['uUw','uFogA','uFogC','uTime','uSun','uEV','uOut','uIn','uLin','uRes','uSky','uSunC','uAmb0','uAmb1','uSkyK'];
 
 /* ---------- materials : baked light + one small shader ---------- */
-const ZONE={bed:'bed',furn:'bed',bath:'bath',ext:'out',extf:'out',jet:'out',hbed:'bed',hbath:'bath',hout:'out'};
+const ZONE={vbed:'bed',vbath:'bath',vout:'out',bed:'bed',furn:'bed',bath:'bath',ext:'out',extf:'out',jet:'out',hbed:'bed',hbath:'bath',hout:'out'};
 const PROBE={bed:{pos:V(.1,3.0,1.05),box:[V(-1.75,5.15,0),V(2.05,.95,2.6)],dom:new THREE.Vector3(.05,.45,-1)},
              bath:{pos:V(2.75,.6,1.05),box:[V(2.02,2.4,0),V(3.64,-1.28,2.22)],dom:new THREE.Vector3(.75,.35,-.65)},
+             shw:{pos:V(1.66,-.80,1.28),box:[V(1.005,-.46,0),V(2.05,-1.26,2.22)],dom:new THREE.Vector3(1,.35,.1)},
              out:{pos:V(1.0,-3.2,1.2),box:null,dom:new THREE.Vector3(.15,1,-.35)},deck:{pos:V(.55,6.35,1.12),box:null,dom:new THREE.Vector3(.15,1,-.35)},sea:{pos:V(.6,8.3,1.05),box:null,dom:new THREE.Vector3(0,1,0)}};
 for(const p of Object.values(PROBE)){p.dom.normalize();p.env={value:null};if(p.box){const a=p.box[0].clone().min(p.box[1]),b=p.box[0].clone().max(p.box[1]);p.box=[a,b]}}
 const mats={};
@@ -99,7 +105,7 @@ function EMIT(n,zone,d){ // light that comes out of lamps, and through cloth
   if(d.e)return[3.2,2.0,.95];if(n==='blind')return[.0042,.0026,.0019];if(n==='curtain'&&zone==='bed')return[.006,.0058,.0054];if(n==='sheer')return[.03,.03,.031];if(n==='shade')return[.012,.010,.007];return[0,0,0]}
 export function makeMat(name,atlas,o={}){
   const key=name+'|'+atlas+(o.k||'');if(mats[key])return mats[key];
-  const d=MD[name]||{c:[128,128,128]},zone=ZONE[atlas]||'out',P=PROBE[zone],[su,sv]=d.s||[1,1];
+  const d=MD[name]||{c:[128,128,128]},zone=ZONE[atlas]||'out',P=PROBE[o.probe||zone],[su,sv]=d.s||[1,1];
   const lm=o.lm!==false&&!Q.has('nolm')&&!d.e&&LMT(atlas)||null,fab=FAB.test(name),matt=MATT.test(name);
   const c=new THREE.Color().setRGB(...(d.c||[255,255,255]).map(v=>v/255),THREE.SRGBColorSpace);const n=d.tex||d.n;
   const u={uTint:{value:new THREE.Vector3(c.r,c.g,c.b)},uEmit:{value:new THREE.Vector3()},uRep:{value:new THREE.Vector2(1/su,1/sv)},uRough:{value:d.tex&&TEX[d.tex+'_n']?1:d.r??.8},uMetal:{value:d.metal?1:0},
@@ -108,7 +114,7 @@ export function makeMat(name,atlas,o={}){
   for(const k of SHARED)u[k]=G[k];
   if(P.box){u.uB0={value:P.box[0]};u.uB1={value:P.box[1]};u.uBP={value:P.pos}}
   if(d.e)u.uTint.value.set(0,0,0);u.uEmit.value.set(...EMIT(name,zone,d));
-  const D={ZONEK:zone==='out'?'uOut':'uIn'};if(lm)D.USE_LM='';if(o.vl){D.USE_VL='';u.uVL={value:1}}if(atlas==='hout')u.uEnv=PROBE.deck.env;if(lm&&PREMUL)D.PREMUL='';if(u.uMap.value)D.USE_TEX='';if(u.uNrm.value)D.USE_NRM='';if(P.box)D.BOXP='';if(zone==='bath')D.INB='';if(d.dbl)D.DBL='';if(zone==='out'&&!fab)D.SUNSPEC='';if(fab||/plaster|stucco|ceil|paper|aqua|conc|pile/.test(name))D.NOSPEC='';
+  const D={ZONEK:zone==='out'?'uOut':'uIn'};if(lm)D.USE_LM='';if(o.vl){D.USE_VL='';u.uVL={value:1}}if(atlas==='hout')u.uEnv=PROBE.deck.env;if(atlas==='vout')u.uEnv=PROBE.out.env;if(lm&&PREMUL)D.PREMUL='';if(u.uMap.value)D.USE_TEX='';if(u.uNrm.value)D.USE_NRM='';if(P.box)D.BOXP='';if(zone==='bath'&&!o.probe)D.INB='';if(d.dbl)D.DBL='';if(zone==='out'&&!fab)D.SUNSPEC='';if(fab||/plaster|stucco|ceil|paper|aqua|conc|pile/.test(name))D.NOSPEC='';
   if(zone==='out'&&(atlas==='ext'||atlas==='extf')){D.ENV2='';u.uEnv2=PROBE.deck.env;u.uZs={value:-2.45*S}}
   if(CREASE[name]&&TEX.crease_n&&n){D.WR='';u.uWr={value:TEX.crease_n};u.uWk={value:new THREE.Vector2(su/CREASE[name][0],CREASE[name][1]*(isTouch?.9:1))}}
   const m=new THREE.ShaderMaterial({uniforms:u,defines:D,vertexShader:VERT,fragmentShader:FRAG,side:d.dbl?THREE.DoubleSide:THREE.FrontSide,transparent:!!d.op,depthWrite:!d.op});m.name=name;m.userData={zone,at:atlas,lm:!!lm,d};return mats[key]=m}
@@ -122,7 +128,7 @@ function glassMat(zone,{tint=[1,1,1],a=.05,f0=.04,k=1}={}){
       else c=min(mix(textureLod(env,r,.5).rgb,textureLod(envB,r,.5).rgb,step(2.70,vW.x)*step(-3.225,vW.z)),vec3(6.))*f*k*${zone==='out'?'uOut':'uIn'};   // from inside: the room it stands in
       c+=tint*a*.03;gl_FragColor=vec4(max(fin(c)-.004,0.),min(f*(uCamOut>.5?1.7:.9)+a,1.));}`});
   glassMats.push(m);return m}
-const pick=()=>{const u={};for(const k of SHARED)u[k]=G[k];return u};
+const uWin={value:0},signD={value:1};const pick=()=>{const u={};for(const k of SHARED)u[k]=G[k];return u};
 
 /* ---------- sea & sky ---------- */
 const SEA=-1.75*S;
@@ -144,7 +150,7 @@ function waterMask(){ // silhouette of the villas seen from the sun: their shado
   G.uMask.value=rt.texture;G.uMaskM.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)}
 
 /* ---------- scene ---------- */
-let sea,sky,nb,mirrors=[];const extParts=[],inner=[];
+let sea,sky,nb,mirrors=[];const extParts=[],inner=[],MOVERS=[];let parts,water,life,ppl;
 const pause_=()=>new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=()=>r();c.port2.postMessage(0)});
 async function build(){
   UI.progress(0,'Unpacking materials');await loadTextures();
@@ -154,25 +160,39 @@ async function build(){
   for(const file of['villa.glb','props.glb']){
   const g=await L.parseAsync((await bytes(file)).buffer,'');tick();
   const root=g.scene;scene.add(root);root.updateMatrixWorld(true);
-  root.traverse(o=>{if(!o.isMesh)return;let n=o;while(n.parent!==root)n=n.parent;const at=n.name,mn=o.material.name;
+  root.traverse(o=>{if(!o.isMesh)return;let n=o;while(n.parent!==root)n=n.parent;const [at,part]=n.name.split('~'),mn=o.material.name;if(part)MOVERS.push([part,o]);
     if(at.startsWith('G_')){
       o.userData.nomask=at!=='G_frost';if(mn==='mirror'){o.visible=false;return}
-      if(mn==='frost'){MD.frost={c:[214,230,222],op:.86,dbl:1,r:.5};o.material=makeMat('frost','bath',{lm:false});return}
+      if(mn==='frost'){MD.frost={c:[214,230,222],op:.86,dbl:1,r:.5};o.material=makeMat('frost','bath',{lm:false});MOVERS.push(['wcdoor',o]);return}
       if(mn==='tvscreen'){o.material=new THREE.ShaderMaterial({uniforms:{...pick(),t:{value:TEX.tv_c},env:PROBE.bed.env},vertexShader:`varying vec2 vU;varying vec3 vW,vN;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}`,
         fragmentShader:COMMON+`uniform sampler2D t;uniform samplerCube env;varying vec2 vU;varying vec3 vW,vN;void main(){vec3 v=normalize(vW-cameraPosition),n=normalize(vN);if(dot(n,v)>0.)n=-n;float f=.04+.96*pow(1.-max(dot(-v,n),0.),5.);vec3 c=texture2D(t,vU).rgb*.115+textureLod(env,reflect(v,n),1.5).rgb*f*.8;gl_FragColor=vec4(fin(c),1.);}`});return}
-      o.material=mn==='glassfloor'?glassMat('bed',{tint:[.5,.8,.7],a:.08,k:.7}):mn==='bowlwater'?glassMat('out',{tint:[.5,.55,.55],a:.25}):mn==='bottleglass'?glassMat('bed',{a:.10,f0:.10,k:1.6}):glassMat('bed',{a:.02,k:.22});
+      o.material=mn==='glassfloor'?glassMat('bed',{tint:[.7,.95,.9],a:.012,k:.30}):mn==='bowlwater'?glassMat('out',{tint:[.5,.55,.55],a:.25}):mn==='bottleglass'?glassMat('bed',{a:.10,f0:.10,k:1.6}):glassMat('bed',{a:.02,k:.22});
       o.renderOrder=3;return}
     o.material=makeMat(mn,at);o.userData.z=ZONE[at];o.userData.at=at;inner.push(o);if(at==='ext')extParts.push(o)})}
+  parts=makeParts({scene,S,V,move:V4H.move,camera,inner,Sound,UI,onWater:(id,on)=>water.set(id,on),link:openChat,zoneNow:()=>lastZ,actions:{glass:kneel,sea:walkIn}});
+  {const p=[],n=[],t=[],l=[],ix=[];for(const [x0,x1,y0,y1] of [[-1.18,-.455,.88,1.002],[.616,1.824,.94,1.002],[-1.598,-1.203,.94,1.002]]){const k=p.length/3;for(const [x,y,q] of [[x0,y0,.42],[x1,y0,.42],[x1,y1,1],[x0,y1,1]]){p.push(x*S,-.0012,-y*S);n.push(0,1,0);t.push(x*S,y*S);l.push(q,q*.96,q*.9,0)}ix.push(k,k+1,k+2,k,k+2,k+3)}
+   const g=new THREE.BufferGeometry(),f=(a,c)=>new THREE.Float32BufferAttribute(a,c);g.setAttribute('position',f(p,3));g.setAttribute('normal',f(n,3));g.setAttribute('uv',f(t,2));g.setIndex(ix);g.userData.L=[f(l,4),f(l,4)];const o=new THREE.Mesh(g,makeMat('floor','vbed',{vl:1,k:'gap'}));o.userData={z:'bed',at:'furn',lx:[.030,.016]};V4O.push(o);inner.push(o);scene.add(o)}      // the strip of floor in front of the cupboards
+  UI.marks(parts.T);await buildV4(0);for(const [n,o] of MOVERS){if(/^G_/.test(o.name)||o.material?.name==='glass')o.userData.nobox=false;parts.add(n,o)}
+  {// the soft shadow that the sign board throws on the wall behind it
+   const g=new THREE.PlaneGeometry(1,1),q=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:{uD:signD},vertexShader:'varying vec2 p;void main(){p=vec2(2.3+position.x*2.3,.95+position.y*1.5);gl_Position=projectionMatrix*viewMatrix*vec4(p.x*1.33,p.y*1.33,1.8128,1.);}',
+     fragmentShader:'varying vec2 p;uniform float uD;float sd(vec2 q){vec2 d=abs(q-vec2(2.3,.95))-vec2(.875,.445);return length(max(d,0.))+min(max(d.x,d.y),0.);}void main(){float k=(1.-uD*.40*smoothstep(.014,-.010,sd(p-vec2(-.016,-.040))))*(1.-.26*exp(-max(sd(p),0.)/.050));gl_FragColor=vec4(vec3(k),1.);}',transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.ZeroFactor,blendDst:THREE.SrcColorFactor,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8}));q.frustumCulled=false;q.renderOrder=5;q.userData.nomask=true;scene.add(q)}
+  water=makeWater({scene,S,V,pick,G,PROBE,Sound,low:isTouch||WEAK});
   if(VIEW.hm){UI.progress(done/total,'Laying out the petals');await buildHM();tick()}
   UI.progress(done/total,'Laying the thatch');await pause_();
-  sky=buildSky();sea=buildSea();
+  sky=buildSky();sea=buildSea();life=makeSea({scene,renderer,S,SEA,G,TEX,unpack,LIFEH,bytes,yc,low:isTouch,WEAK,seaMesh:sea});life.stairs(V4O.filter(o=>o.userData.v4==='sea'));
   const tm=new THREE.ShaderMaterial({uniforms:{...pick(),uMap:{value:TEX.thatchcard_a},uCard:{value:1},uRep:{value:new THREE.Vector2(1,1)}},defines:{USE_COLOR:''},vertexShader:VERT.replace('attribute vec3 color;',''),fragmentShader:THATCH_F,side:THREE.DoubleSide});tm.vertexColors=true;tm.alphaToCoverage=true;
   const th=new THREE.Mesh(thatchGeo(S,isTouch?{step:.26,seg:1.6,fr:3}:{}),tm);th.renderOrder=2;scene.add(th);
-  const black=new THREE.ShaderMaterial({vertexShader:'void main(){gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);}',fragmentShader:'void main(){gl_FragColor=vec4(.02,.02,.02,1.);}'});
+  // the windows of the villas next door: dark glass that mirrors sky and sea, a curtain behind it, and lamp light after sunset
+  const black=new THREE.ShaderMaterial({uniforms:{...pick(),uWin},vertexShader:`varying vec3 vW,vN,vL;varying float vI;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(instanceMatrix)*normal;vL=position;vI=fract(sin(instanceMatrix[3].x*12.99+instanceMatrix[3].z*7.23)*4375.5);gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader:COMMON+`uniform float uWin;varying vec3 vW,vN,vL;varying float vI;void main(){vec3 N=normalize(vN),V=normalize(cameraPosition-vW);float nv=max(dot(N,V),0.),F=.045+.955*pow(1.-nv,5.);vec3 R=reflect(-V,N);R.y=abs(R.y)+.015;
+      float a=abs(N.x)>abs(N.z)?vL.z:vL.x;float fold=.5+.5*sin(a*46.+sin(a*13.)*1.4),part=smoothstep(.34,.40,abs(fract(a*.62+vI)-.5));vec3 cur=vec3(.58,.54,.47)*(.35+.65*fold)*(.55+.45*smoothstep(-.4,1.6,vL.y));
+      vec3 am=mix(uAmb0,uAmb1,.5),room=vec3(.030,.026,.022)*am*3.;vec3 c=mix(room,cur*am*.34,part*.8);float lit=step(.35,vI)*uWin;c+=(mix(vec3(.30,.155,.06),cur*vec3(.75,.42,.17),part)*(.55+.45*smoothstep(1.9,.3,abs(vL.y-1.5))))*lit;
+      c+=skyTex(normalize(R),2.2)*F*1.1;gl_FragColor=vec4(fin(c*uOut),1.);}`});
 nb=await buildNeighbours(scene,extParts,{S,thatch:tm,makeMat,black,low:isTouch});tick();
   const RS={name:'M',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null}},vertexShader:`uniform mat4 textureMatrix;varying vec4 q;void main(){q=textureMatrix*vec4(position,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform vec3 color;uniform sampler2D tDiffuse;varying vec4 q;void main(){gl_FragColor=vec4(texture2DProj(tDiffuse,q).rgb*vec3(.95,.965,.955),1.);}`};
   const mk=(w,h,p,tw,thh)=>{const r=new Reflector(new THREE.PlaneGeometry(w,h),{textureWidth:tw,textureHeight:thh,clipBias:.002,shader:RS,multisample:isTouch||WEAK?0:2});const rt=r.getRenderTarget();rt.texture.type=THREE.UnsignedByteType;rt.scissorTest=true;r.rotation.y=-Math.PI/2;r.position.copy(p);r.userData.nomask=true;scene.add(r);mirrors.push(r);return r};
   const lo=isTouch||scale<1;mk(1.57*S,.445*S,V(3.682,-.46,1.1225),lo?768:1024,lo?432:576);mk(.592*S,1.862*S,V(1.969,2.07,1.0),lo?512:768,lo?320:512);
+  mirrors[1].updateMatrixWorld(true);parts.add('mirr',mirrors[1]);mirrors[0].updateMatrixWorld(true);
   // a mirror redraws the room, so it skips what it cannot show and draws only the rectangle that is on screen
   const q=new THREE.Vector4();
   mirrors.forEach((r,i)=>{const f=r.onBeforeRender,h=inner.filter(o=>o.userData.z===(i?'bath':'none')),rt=r.getRenderTarget(),W=rt.width,H=rt.height,g=r.geometry.parameters,half=isTouch||WEAK,mg=half?.05:.004;let drawn=false;
@@ -180,9 +200,9 @@ nb=await buildNeighbours(scene,extParts,{S,thatch:tm,makeMat,black,low:isTouch})
       let x0=1,x1=0,y0=1,y1=0;for(let k=0;k<4;k++){q.set((k&1?.5:-.5)*g.width,(k&2?.5:-.5)*g.height,0,1).applyMatrix4(r.matrixWorld).applyMatrix4(c.matrixWorldInverse).applyMatrix4(c.projectionMatrix);
         if(q.w<.02){x0=y0=0;x1=y1=1;break}const u=.5-.5*q.x/q.w,v=.5+.5*q.y/q.w;x0=Math.min(x0,u);x1=Math.max(x1,u);y0=Math.min(y0,v);y1=Math.max(y1,v)}
       x0=Math.floor(Math.max(0,x0-mg)*W);y0=Math.floor(Math.max(0,y0-mg)*H);x1=Math.ceil(Math.min(1,x1+mg)*W);y1=Math.ceil(Math.min(1,y1+mg)*H);if(x1<=x0||y1<=y0)return;
-      rt.scissor.set(x0,y0,x1-x0,y1-y0);nb.show(false);for(const o of h)o.visible=false;f.call(r,a,b,c);for(const o of h)o.visible=true;nb.show(true);drawn=true}});
+      rt.scissor.set(x0,y0,x1-x0,y1-y0);nb.show(false);ppl?.show(false);const hv=h.filter(o=>o.visible);for(const o of hv)o.visible=false;const uk=G.uUWK.value;G.uUWK.value=0;f.call(r,a,b,c);G.uUWK.value=uk;for(const o of hv)o.visible=true;nb.show(true);ppl?.show(true);drawn=true}});
   UI.progress(.95,'Catching the light');await pause_();
-  scene.updateMatrixWorld(true);applyView();tick();
+  setLoads();scene.updateMatrixWorld(true);applyView();tick();
   resize();await renderer.compileAsync(scene,camera);
   // draw every room behind the loading screen: nothing stutters later, and two picture sizes show how sharp this graphics card can go at 60 fps
   const keep=[pos.x,pos.y];if(!TEST){const rooms=[[0,-6.3,0],[0,-4.3,0],[0,1.3,0],[.1,4.6,3.14],[2.4,1,-1.3],[2.6,.4,-2.6],[-.3,6.6,3],[2.8,5.7,-1.8]],s1=scale,s2=s1*.6,full=innerWidth*innerHeight*Math.min(devicePixelRatio||1,1.5)**2;
@@ -192,40 +212,60 @@ nb=await buildNeighbours(scene,extParts,{S,thatch:tm,makeMat,black,low:isTouch})
   mode='idle';yaw=vyaw=0;pos.set(...keep);tick();UI.progress(1,'Ready')}
 let PRO=.80,cubes=[];
 function probes(){const old=cubes;cubes=[]; // what each room reflects
-  const vis=[];scene.traverse(o=>{if(o.isMesh&&(mirrors.includes(o)||o===flames||glassMats.includes(o.material))&&o.visible){o.visible=false;vis.push(o)}});
-  G.uLin.value=1;G.uOut.value=G.uIn.value=1;const blank=new THREE.WebGLCubeRenderTarget(4);for(const p of Object.values(PROBE))p.env.value=blank.texture;
-  for(const pass of [0,1])for(const z of ['out','deck','bath','bed','sea']){if(z==='sea'&&!pass)continue;const p=PROBE[z];G.uOut.value=z==='out'||z==='sea'||z==='deck'?1:PRO;
+  const vis=[];scene.traverse(o=>{if(o.isMesh&&(mirrors.includes(o)||o===flames||o.userData.nomask||glassMats.includes(o.material))&&o.visible){o.visible=false;vis.push(o)}});
+  G.uLin.value=1;G.uUWK.value=0;G.uOut.value=G.uIn.value=1;const blank=new THREE.WebGLCubeRenderTarget(4);for(const p of Object.values(PROBE))p.env.value=blank.texture;
+  for(const pass of [0,1])for(const z of ['out','deck','bath','shw','bed','sea']){if(z==='sea'&&!pass)continue;const p=PROBE[z];G.uOut.value=z==='out'||z==='sea'||z==='deck'?1:PRO;
     const rt=new THREE.WebGLCubeRenderTarget(256,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});cubes.push(rt);
     const c=new THREE.CubeCamera(.05,1500,rt);c.position.copy(p.pos);c.updateMatrixWorld(true);c.update(renderer,scene);p.next=rt.texture;if(pass||z)p.env.value=rt.texture}
-  G.uLin.value=0;vis.forEach(o=>o.visible=true);cubes.slice(0,4).forEach(r=>r.dispose());cubes=cubes.slice(4);blank.dispose();old.forEach(r=>r.dispose())}
+  G.uLin.value=0;vis.forEach(o=>o.visible=true);cubes.slice(0,5).forEach(r=>r.dispose());cubes=cubes.slice(5);blank.dispose();old.forEach(r=>r.dispose())}
+
+/* packed meshes: positions, normals, maps, colours and two sets of light per point */
+const dec=(u,t,n,s,[o,l],m,f)=>{const b=new Uint8Array(n*s);MeshoptDecoder.decodeGltfBuffer(b,n,s,u.subarray(o,o+l),m,f);return new t(b.buffer)};
+function unpack(u,g){const G_=new THREE.BufferGeometry(),n=g.nv,q=dec(u,Uint16Array,n,8,g.pos,'ATTRIBUTES'),p=new Float32Array(n*3),e=g.box;for(let i=0;i<n;i++)for(let k=0;k<3;k++)p[i*3+k]=e[k]+q[i*4+k]*e[k+3]/65535;
+  G_.setAttribute('position',new THREE.BufferAttribute(p,3));G_.setAttribute('normal',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(dec(u,Int8Array,n,4,g.nrm,'ATTRIBUTES'),4),3,0,true));
+  const f=new Float32Array(n*2);if(g.uv){const w=dec(u,Uint16Array,n,4,g.uv,'ATTRIBUTES');for(let i=0;i<n;i++){f[i*2]=g.ub[0]+w[i*2]*g.ub[2]/65535;f[i*2+1]=g.ub[1]+w[i*2+1]*g.ub[3]/65535}}if(g.uv||g.ld)G_.setAttribute('uv',new THREE.BufferAttribute(f,2));
+  if(g.col)G_.setAttribute('aC',new THREE.BufferAttribute(dec(u,Uint8Array,n,4,g.col,'ATTRIBUTES'),4,true));if(g.jnt)G_.setAttribute('aJ',new THREE.BufferAttribute(dec(u,Uint8Array,n,4,g.jnt,'ATTRIBUTES'),4));if(g.wgt)G_.setAttribute('aW',new THREE.BufferAttribute(dec(u,Uint8Array,n,4,g.wgt,'ATTRIBUTES'),4,true));
+  G_.setIndex(new THREE.BufferAttribute(n>65535?dec(u,Uint32Array,g.ni,4,g.idx,'TRIANGLES'):dec(u,Uint16Array,g.ni,2,g.idx,'TRIANGLES'),1));if(g.ld)G_.userData.L=['ld','ls'].map(k=>new THREE.BufferAttribute(dec(u,Uint8Array,n,4,g[k],'ATTRIBUTES'),4,true));return G_}
+const V4O=[];
+async function buildV4(b){ // taps, shower, sign, sea stairs (b=0) and everything inside drawers and cupboards (b=1)
+  const u=await bytes(b?'v4b.bin':'v4a.bin');await MeshoptDecoder.ready;const SH=['shower','shk'];
+  for(const g of V4H.groups){if(g.b!==b)continue;const geo=unpack(u,g),z=ZONE[g.z],pr=SH.includes(g.n)?'shw':undefined;const m=makeMat(g.m,g.z,{vl:1,k:'v'+g.n,probe:pr});const o=new THREE.Mesh(geo,m);o.userData={z:z==='out'?'out':z,at:{vbed:'furn',vbath:'bath',vout:'ext'}[g.z],v4:g.n,lx:g.lx};V4O.push(o);scene.add(o);if(g.n!=='sea')inner.push(o);else o.userData.at='extf';
+    if(['taps','shower','cabF','cabL','cabW','cabfr','sea','sign'].includes(g.n)){(parts.P[g.n]||=parts.part(g.n)).o.push(o);o.matrixAutoUpdate=false}else parts.add(g.n,o)}
+  if(b){parts.loaded=true}else for(const n of ['sea'])life&&life.stairs(V4O.filter(o=>o.userData.v4===n))}
 
 /* ---------- sunset and honeymoon : loaded when first asked for ---------- */
 let hmRoot=null,flames=null,HB=[];
 async function buildHM(){ // props with their own light per vertex, for day and for sunset
-  const u=await bytes('hm.bin'),dec=(t,n,s,[o,l],m,f)=>{const b=new Uint8Array(n*s);MeshoptDecoder.decodeGltfBuffer(b,n,s,u.subarray(o,o+l),m,f);return new t(b.buffer)};await MeshoptDecoder.ready;hmRoot=new THREE.Group();
-  for(const g of HMH.groups){const G_=new THREE.BufferGeometry(),n=g.nv,q=dec(Uint16Array,n,8,g.pos,'ATTRIBUTES'),p=new Float32Array(n*3),e=g.box;for(let i=0;i<n;i++)for(let k=0;k<3;k++)p[i*3+k]=e[k]+q[i*4+k]*e[k+3]/65535;
-    G_.setAttribute('position',new THREE.BufferAttribute(p,3));G_.setAttribute('normal',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(dec(Int8Array,n,4,g.nrm,'ATTRIBUTES'),4),3,0,true));
-    if(g.uv){const w=dec(Uint16Array,n,4,g.uv,'ATTRIBUTES'),f=new Float32Array(n*2);for(let i=0;i<n;i++){f[i*2]=g.ub[0]+w[i*2]*g.ub[2]/65535;f[i*2+1]=g.ub[1]+w[i*2+1]*g.ub[3]/65535}G_.setAttribute('uv',new THREE.BufferAttribute(f,2))}
-    G_.setIndex(new THREE.BufferAttribute(n>65535?dec(Uint32Array,g.ni,4,g.idx,'TRIANGLES'):dec(Uint16Array,g.ni,2,g.idx,'TRIANGLES'),1));
+  const u=await bytes('hm.bin');await MeshoptDecoder.ready;hmRoot=new THREE.Group();
+  for(const g of HMH.groups){const G_=unpack(u,g);
     let m;const Z={hbed:'bed',hbath:'bath',hout:'deck'}[g.z];
-    if(g.m==='tubwater'){const P=PROBE.bath;m=new THREE.ShaderMaterial({uniforms:{...pick(),uEnv:P.env,uB0:{value:P.box[0]},uB1:{value:P.box[1]},uBP:{value:P.pos},uAm:{value:new THREE.Vector3()},uK:{value:1}},vertexShader:VERT.replace('uniform vec2 uRep;','const vec2 uRep=vec2(1.);'),fragmentShader:TUB_F,transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor});m.name='tubwater'}
+    if(g.m==='tubwater'){const P=PROBE.bath;m=new THREE.ShaderMaterial({uniforms:{...pick(),uEnv:P.env,uB0:{value:P.box[0]},uB1:{value:P.box[1]},uBP:{value:P.pos},uAm:{value:new THREE.Vector3()},uK:{value:1},uRip:water.hmRip},vertexShader:VERT.replace('uniform vec2 uRep;','const vec2 uRep=vec2(1.);'),fragmentShader:TUB_F,transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor});m.name='tubwater'}
     else if(g.m==='flute')m=glassMat('deck',{a:.03,f0:.05,k:1.1});
-    else{m=makeMat(g.m,g.z,{vl:1,k:'h'});G_.userData.L=['ld','ls'].map(k=>new THREE.BufferAttribute(dec(Uint8Array,n,4,g[k],'ATTRIBUTES'),4,true))}
+    else{m=makeMat(g.m,g.z,{vl:1,k:'h'})}
     const o=new THREE.Mesh(G_,m);o.userData={z:Z==='deck'?'out':Z,at:{hbed:'furn',hbath:'bath',hout:'extf'}[g.z],hm:1};if(!G_.userData.L){o.renderOrder=g.m==='tubwater'?9.5:9.6;o.userData.nomask=true}else inner.push(o);hmRoot.add(o)}
   // flames, lit bulbs and halos
   const L=[],K=[];for(const [x,y,z,s] of HMH.flames){const out=y>5.1*S?1:0;L.push(x,z,-y,s);K.push(0,1,out);L.push(x,z+.012,-y,s);K.push(2,1,out)}for(const [x,y,z] of HMH.bulbs){L.push(x,z,-y,1);K.push(1,1,1);L.push(x,z,-y,1);K.push(3,1,1)}
   const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);g.setAttribute('aP',new THREE.InstancedBufferAttribute(new Float32Array(L),4));g.setAttribute('aK',new THREE.InstancedBufferAttribute(new Float32Array(K),3));g.instanceCount=K.length/3;
   flames=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:{...pick(),uFl:{value:1},uBu:{value:0}},vertexShader:FLAME_V,fragmentShader:FLAME_F,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor}));flames.frustumCulled=false;flames.renderOrder=20;flames.userData.nomask=true;hmRoot.add(flames);
   scene.add(hmRoot);hmRoot.updateMatrixWorld(true)}
+const setLight=(o,q)=>{const L=o.geometry.userData.L;if(L){o.geometry.setAttribute('aL',L[q]);o.material.uniforms.uVL.value=o.userData.lx[q]}};
 function applyView(){
   const q=+VIEW.dusk,h=VIEW.hm;SUN.copy(SUNS[q]);for(const k in LITS[q])G[k].value.set(...LITS[q][k]);G.uSky.value=TEX[q?'sky2':'sky'];EX=EXS[q];
   for(const m of Object.values(mats)){const d=m.userData,u=m.uniforms;if(d.lm){u.uLmap.value=LMT(d.at);u.uLM.value=LMX(d.at)}u.uRef.value=REF(d.zone);u.uSunK.value=q&&d.zone!=='out'?.36:1;if(m.name==='frost'){const k=q?.13:1;u.uTint.value.set(.672*k,.791*k,.730*k)}u.uEmit.value.set(...EMIT(m.name,d.zone,d.d));
     const t=h&&d.lm&&TEX['hx_'+d.at];if(!!t!==('HX'in m.defines)){if(t){m.defines.HX='';u.uHx={value:t};u.uHxK={value:0}}else delete m.defines.HX;m.needsUpdate=true}if(t)u.uHxK.value=(HMH.glow[d.at]||0)*(q?d.zone==='out'?1:.55:d.zone==='out'?.12:.30)}
+  for(const o of V4O)setLight(o,q);uWin.value=q?.36:0;signD.value=q?0:1;if(water)water.view(HMH.tub[q],h);if(ppl)ppl.view(q);
   if(hmRoot){hmRoot.visible=h;for(const o of hmRoot.children){const L=o.geometry.userData.L;if(L){o.geometry.setAttribute('aL',L[q]);o.material.uniforms.uVL.value=HMH.lmax[q]}else if(o.material.name==='tubwater')o.material.uniforms.uAm.value.set(...HMH.tub[q])}flames.material.uniforms.uFl.value=q?.9:1.1;flames.material.uniforms.uBu.value=q?1:0}
   HB=h?HMH.col.map(c=>c.map(v=>v/S)):[];scene.updateMatrixWorld(true);waterMask();probes();UI.view(VIEW);lastZ='';
   if(isTouch||WEAK)for(const n in TEX)if((q?/^(lm_|sky$)/:/^(ls_|sky2)/).test(n))TEX[n].dispose();      // keep only one set of light maps on small graphics cards
   if(!TEST)try{const w=[q&&'sunset',h&&'honeymoon'].filter(Boolean).join(',');history.replaceState(null,'',location.pathname+(w?'?view='+w:'')+location.hash)}catch{}}
 async function needSet(k){if(have[k])return;const l=ALL.filter(f=>LAZY[k].test(f));let n=0;UI.busy(0);await loadTextures(l.filter(f=>!f.endsWith('.bin')),()=>UI.busy(++n/l.length));if(k==='hm')await buildHM();have[k]=true}
+/* people, fish, sounds and what lies in the drawers arrive once the villa is open, so the first picture is not held up */
+function setLoads(){Sound.init(bytes);parts.refresh();for(const n of ['cabF','cabL','cabW'])parts.vis(n,false)}
+async function later(){const get=async(k,f)=>{try{const l=ALL.filter(x=>LAZY[k].test(x)&&!/\.(bin|mp3)$/.test(x));if(l.length)await loadTextures(l,()=>{});await f();have[k]=true}catch(e){console.error(k,e)}};
+  await get('box',async()=>{await buildV4(1);for(const o of V4O)setLight(o,+VIEW.dusk);scene.updateMatrixWorld(true);await pause_()});
+  await get('sea',async()=>{await life.load();await pause_()});
+  await get('ppl',async()=>{ppl=await makePeople({scene,renderer,life,S,V,SEA,G,TEX,bytes,unpack,yc,pick,Sound,low:isTouch||WEAK,camera});ppl.view(+VIEW.dusk);await pause_();await renderer.compileAsync(ppl.root,camera,scene);await renderer.compileAsync(life.U,camera)});
+  window.__later=true}
 let switching=false;
 async function setView(v){ // fade out, change the light, fade in
   if(switching||(v.dusk===VIEW.dusk&&v.hm===VIEW.hm))return;switching=true;
@@ -246,38 +286,64 @@ function govern(ms){ // called with every real frame time; works on the median, 
   else{bad=0;if(++good>9&&scale<cap*.94){scale=Math.min(cap*.94,scale*1.1);good=0;rest=600;resize()}}}
 
 /* phone-like auto exposure, by where the visitor stands */
-const EXS=[{bed:{ev:14.2,out:.195},bath:{ev:13.6,out:.195},porch:{ev:3.3,out:.52,in:3.4},deck:{ev:3.35,out:.455,in:2.5},sun:{ev:1.28,out:.88,in:5.2},jetty:{ev:.88,out:.86,in:6.5}},
- {bed:{ev:11.5,out:.23},bath:{ev:13,out:.25},porch:{ev:4.6,out:.86,in:2.4},deck:{ev:3.1,out:1,in:2.2},sun:{ev:2.9,out:1,in:2.4},jetty:{ev:2.8,out:1,in:2.4}}];let EX=EXS[+VIEW.dusk];
+const EXS=[{bed:{ev:14.2,out:.195},bath:{ev:13.6,out:.195},porch:{ev:3.3,out:.52,in:3.4},deck:{ev:3.35,out:.455,in:2.5},sun:{ev:1.28,out:.88,in:5.2},jetty:{ev:.88,out:.86,in:6.5},swim:{ev:.96,out:.86,in:6.5},under:{ev:1.42,out:1,in:1}},
+ {bed:{ev:11.5,out:.23},bath:{ev:13,out:.25},porch:{ev:4.6,out:.86,in:2.4},deck:{ev:3.1,out:1,in:2.2},sun:{ev:2.9,out:1,in:2.4},jetty:{ev:2.8,out:1,in:2.4},swim:{ev:2.9,out:1,in:2.4},under:{ev:4.6,out:1,in:1}}];let EX=EXS[+VIEW.dusk];
 export function zoneAt(x,y){
   if(y>1.0&&y<5.1&&x<2.03&&x>-2.3)return'bed';if(y>.40&&y<=1&&x>-.42&&x<.5)return'bed';
   if(x>=1.0&&x<3.7&&y>-1.3&&y<2.38&&(x>2.0||y<.43))return'bath';
   if(y>5.1&&x<2.3)return'deck';if(y>2.38&&x>2.0)return'sun';if(y>-1.35&&y<=.40&&x>-.8&&x<.92)return'porch';return y<-1.3?'jetty':'sun'}
 /* drawing order: what is close and covers the most comes first, so hidden surfaces cost nothing */
-const ORDER={bed:{furn:0,bed:1,ext:2,bath:3,extf:3,jet:4},bath:{bath:0,ext:1,bed:2,furn:3,extf:3,jet:4},deck:{extf:0,ext:1,bed:2,furn:3,bath:3,jet:4},sun:{extf:0,ext:1,bed:2,bath:2,furn:3,jet:4},porch:{ext:0,bed:1,furn:2,bath:3,jet:3,extf:4},jetty:{ext:0,jet:1,bed:2,bath:2,furn:3,extf:4}};let lastZ='';
+const ORDER={bed:{furn:0,bed:1,ext:2,bath:3,extf:3,jet:4},bath:{bath:0,ext:1,bed:2,furn:3,extf:3,jet:4},deck:{extf:0,ext:1,bed:2,furn:3,bath:3,jet:4},sun:{extf:0,ext:1,bed:2,bath:2,furn:3,jet:4},porch:{ext:0,bed:1,furn:2,bath:3,jet:3,extf:4},jetty:{ext:0,jet:1,bed:2,bath:2,furn:3,extf:4}};ORDER.swim=ORDER.under=ORDER.sun;let lastZ='';
 let ev=1,outK=1,inK=1;
 
 /* ---------- movement ---------- */
 const pos=new THREE.Vector2(.06,-4.3);let yaw=0,pitch=-.04,vyaw=0,vpitch=-.04;const vel=new THREE.Vector2();   // plan units
 const R=.15;
 const yc=x=>-6.02+3*Math.sin(.06*x);
-const WALK=[[-1.65,2.02,1,5.12],[-.24,.43,.15,1.1],[-.79,.88,-1.42,.36],[-.5,.62,-5.5,-1.3],[-1.2,1.36,5,5.35],[-2.3,2.26,5.2,7.1],[1.9,4.95,5.2,6.5],[2.2,4.95,2.46,6.5],[4.18,4.93,6.3,7.24],[2.05,3.6,-1.24,2.33],[1.9,2.2,1.03,1.74],[1.0,2.1,-1.24,.4],[2.17,2.64,2.2,2.6]];
-const CB=COL.map(c=>c.map(v=>v/S));
+const WALK=[[-1.65,2.02,1,5.12],[-.24,.43,.15,1.1],[-.79,.88,-1.42,.36],[-.5,.62,-5.5,-1.3],[-1.2,1.36,5,5.35],[-2.3,2.26,5.2,7.1],[1.9,4.95,5.2,6.5],[2.2,4.95,2.46,6.5],[4.18,4.93,6.3,7.24],[2.05,3.6,-1.24,2.33],[1.9,2.2,1.03,1.74],[1.0,2.1,-1.24,.4],[2.17,2.64,2.2,2.6],[1.9,2.35,3.24,3.84]];
+const isBox=(c,q)=>c.every((v,i)=>Math.abs(v-q[i])<.006),GONE=[[-1.15,-.27,5.03,5.19],[.56,1.31,5.03,5.19],[2.0,2.16,2.38,3.92],[1.94,2.02,1.72,2.42],[4.12,4.2,6.5,7.3]];
+const CB=COL.map(c=>c.map(v=>v/S)).filter(c=>!GONE.some(q=>isBox(c,q))).concat([[-1.15,-.50,5.03,5.19],[.62,1.31,5.03,5.19]]);let DB=[];          // walls and furniture, and what the doors block just now
+const clear=(L,x,y,r=R)=>{for(const c of L){const dx=x-Math.max(c[0],Math.min(x,c[1])),dy=y-Math.max(c[2],Math.min(y,c[3]));if(dx*dx+dy*dy<r*r)return false}return true};
 function free(x,y){
   let ok=false;for(const w of WALK)if(x>w[0]&&x<w[1]&&y>w[2]&&y<w[3]){ok=true;break}
-  if(!ok&&Math.abs(x)<30&&Math.abs(y-yc(x))<.70)ok=true;if(!ok)return false;
-  for(const c of HB.length?CB.concat(HB):CB){const dx=x-Math.max(c[0],Math.min(x,c[1])),dy=y-Math.max(c[2],Math.min(y,c[3]));if(dx*dx+dy*dy<R*R)return false}return true}
+  if(!ok&&Math.abs(x)<30&&Math.abs(y-yc(x))<.70)ok=true;return ok&&clear(CB,x,y)&&clear(HB,x,y)&&clear(DB,x,y)}
+/* the stairs into the lagoon and the water itself (plan units; heights in metres) */
+let lev='deck',eyeY=EYE,dive=false,dy_=-.9,kneeling=false,glide=null;const ST=[.92,4.16,6.645,7.175],inST=(x,y)=>x>ST[0]&&x<=ST[1]+.02&&y>ST[2]&&y<ST[3],stz=x=>-(ST[1]-x)*.85*S;
+function wet(x,y){const ex=(x-1)/15.2,ey=(y-5.5)/11;if(ex*ex+ey*ey>1)return false;if(y>6.45&&y<7.38&&x>1.80&&x<4.3)return false;if(life)for(const p of life.PL){const dx=x-p[0],dz=y-p[1];if(dx*dx+dz*dz<(p[2]+.17)**2)return false}return true}
+function may(x,y){
+  if(ppl&&ppl.block(x,y,pos.x,pos.y))return false;
+  if(lev==='deck')return free(x,y)||(inST(x,y)&&x>3.9);
+  if(lev==='stairs')return inST(x,y)||(x>4.05&&free(x,y))||(x<1.78&&wet(x,y));
+  return wet(x,y)||(inST(x,y)&&x<1.80)}
+function level(){ // which of the three the visitor is on now
+  const o=lev;if(lev==='deck'){if(inST(pos.x,pos.y)&&pos.x<4.15&&!free(pos.x,pos.y))lev='stairs'}
+  else if(lev==='stairs'){if(pos.x>4.15)lev='deck';else if(!inST(pos.x,pos.y))lev='sea'}
+  else if(inST(pos.x,pos.y)&&pos.x>1.30&&vel.x>.05&&!dive)lev='stairs';
+  if(o!==lev){if(lev==='sea'||(o==='sea'))Sound.play('splash',true,lev==='sea'?.8:.4);UI.sea(lev==='sea',dive)}}
 const key={};let joy=new THREE.Vector2(),run=false;
 let mode='idle',tourT=0,tourPaused=false,started=false;
 const KM={KeyW:'f',ArrowUp:'f',KeyS:'b',ArrowDown:'b',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r'};
-addEventListener('keydown',e=>{if(KM[e.code]){key[KM[e.code]]=1;if(mode==='tour'&&started)exitTour();e.preventDefault()}if(e.shiftKey)run=true;if(e.code==='Space'&&mode==='tour'){pauseTour();e.preventDefault()}});
+addEventListener('keydown',e=>{if(KM[e.code]){key[KM[e.code]]=1;if(mode==='tour'&&started)exitTour();e.preventDefault()}if(e.shiftKey)run=true;if((e.code==='KeyE'||(e.code==='Enter'&&e.target===document.body))&&mode==='walk'&&!e.repeat){const lk=document.pointerLockElement===cv,h=parts?.pick(lk||!mp.on?0:mp.x,lk||!mp.on?0:mp.y);if(h)use(h.t)}if((e.code==='KeyC'||e.code==='KeyQ')&&lev==='sea'&&!e.repeat)setDive(!dive);if(e.code==='Space'&&mode==='walk'){if(dive)setDive(false);e.preventDefault()}if(e.code==='Space'&&mode==='tour'){pauseTour();e.preventDefault()}});
 addEventListener('keyup',e=>{if(KM[e.code])key[KM[e.code]]=0;if(!e.shiftKey)run=false});addEventListener('blur',()=>{for(const k in key)key[k]=0});
-const cv=renderer.domElement;let drag=null,moved=0;
+const cv=renderer.domElement;let drag=null,moved=0;const mp={x:0,y:0,on:false};
 cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};moved=0;cv.setPointerCapture?.(e.pointerId)});
-cv.addEventListener('pointermove',e=>{if(document.pointerLockElement===cv){look(e.movementX,e.movementY,.0021);return}if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved+=Math.abs(dx)+Math.abs(dy);drag.x=e.clientX;drag.y=e.clientY;if(mode==='tour')exitTour();look(-dx,-dy,isTouch?.0048:.0034)});
-const up=e=>{if(drag&&drag.id===e.pointerId){if(moved<5&&mode==='walk'&&!isTouch&&document.pointerLockElement!==cv)try{const p=cv.requestPointerLock();p?.catch?.(()=>{})}catch{}drag=null}};
+cv.addEventListener('pointermove',e=>{mp.x=e.clientX/innerWidth*2-1;mp.y=1-e.clientY/innerHeight*2;mp.on=e.pointerType==='mouse';if(document.pointerLockElement===cv){look(e.movementX,e.movementY,.0021);return}if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved+=Math.abs(dx)+Math.abs(dy);drag.x=e.clientX;drag.y=e.clientY;if(mode==='tour')exitTour();look(-dx,-dy,isTouch?.0048:.0034)});
+const up=e=>{if(drag&&drag.id===e.pointerId)drag=null};
+/* a tap or click: first whatever is there to be used, otherwise lock the mouse for looking around */
+cv.addEventListener('click',e=>{if(moved>=6||mode==='idle')return;const lk=document.pointerLockElement===cv;const h=parts?.pick(lk?0:e.clientX/innerWidth*2-1,lk?0:1-e.clientY/innerHeight*2);if(h){use(h.t);return}
+  if(!lk&&mode==='walk'&&!isTouch)try{const p=cv.requestPointerLock();p?.catch?.(()=>{})}catch{}});
+function use(t){if(kneeling&&t.act!=='glass')standUp();parts.act(t);UI.used?.()}
+const WA='https://wa.me/918447084908';function openChat(){document.exitPointerLock?.();window.__wa=(window.__wa||0)+1;if(!TEST)window.open(WA,'_blank','noopener')}
+const ease=k=>k*k*(3-2*k);
+function glideTo(o,dur=1.1){glide={x0:pos.x,y0:pos.y,a0:yaw,p0:pitch,e0:eyeY,t:0,dur,...o,da:Math.atan2(Math.sin(o.a-yaw),Math.cos(o.a-yaw))}}
+function kneel(t){if(kneeling){standUp();return}if(mode==='tour')exitTour();kneeling=true;parts.by.glass.on=true;const s=pos.y>4.05?1:-1;glideTo({x:.08,y:4.34,a:Math.PI,p:-1.12,e:.72})}
+function standUp(){if(!kneeling)return;kneeling=false;parts.by.glass.on=false;glideTo({x:pos.x,y:Math.max(pos.y,4.44),a:yaw,p:-.18,e:EYE},.8)}
+let auto=null;function walkIn(){if(mode==='tour')exitTour();if(lev!=='deck')return;auto=[[4.34,6.92],[1.35,6.92],[1.25,8.6]];}
+function leaveSea(){UI.flash();setTimeout(()=>{lev='deck';dive=false;auto=null;pos.set(4.52,6.55);yaw=vyaw=-.6;pitch=vpitch=-.05;vel.set(0,0);eyeY=EYE;UI.sea(false,false)},260)}
+function setDive(v){if(lev!=='sea')return;dive=v;dy_=v?-.85:0;if(v&&pitch>-.1)pitch=-.12;UI.sea(true,dive);Sound.play('splash',true,.6)}
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',()=>drag=null);
 let zoom=0;cv.addEventListener('wheel',e=>{zoom=Math.max(0,Math.min(28,zoom-e.deltaY*.02));e.preventDefault()},{passive:false});
-function look(dx,dy,k){if(mode!=='walk')return;yaw-=dx*k*(1-zoom/45);pitch=Math.max(-1.35,Math.min(1.3,pitch-dy*k*(1-zoom/45)))}
+function look(dx,dy,k){if(mode!=='walk'||glide)return;yaw-=dx*k*(1-zoom/45);pitch=Math.max(-1.35,Math.min(1.3,pitch-dy*k*(1-zoom/45)))}
 
 /* ---------- guided tour : the reference video's own route ---------- */
 const TP=PATH.map(p=>new THREE.Vector3(p[0]/S,p[1]/S,0)),TD=PATH.map(p=>new THREE.Vector3(p[2],p[3],p[4]));
@@ -285,7 +351,8 @@ TP.forEach(p=>{if(p.y<-5.2||free(p.x,p.y))return;for(let k=1;k<900;k++){const a=
 const curve=new THREE.CatmullRomCurve3(TP,false,'centripetal');const TLEN=150;
 const CAP=[[0,'The jetty','A timber walkway over the lagoon'],[.13,'Arrival','Slatted siding and hand-laid thatch'],[.185,'The desk','Leather chair behind the headboard'],[.235,'The day bed','Carved swirl panel in a lit alcove'],[.275,'Glass floor','A window to the reef at the foot of the bed'],[.33,'The bed','Mosaic-timber wardrobes behind'],[.42,'The bathroom','Free-standing tub by the blinds'],[.50,'Shower','Rain shower on a glass-mosaic spine'],[.62,'Back through the suite',''],[.745,'The covered terrace','Day bed under the rafters'],[.86,'The sun deck','Loungers, and steps into the sea'],[.965,'The lagoon','']];
 const CAPH={'The bed':['Honeymoon turndown','Rose petals, towel swans and a palm-leaf greeting'],'The bathroom':['The petal bath','Rose petals, frangipani and candlelight'],'The covered terrace':['Champagne for two','Fresh roses and a bottle on ice']},CAPD={'The lagoon':['Sunset over the lagoon',''],'The sun deck':['The sun deck','Last light on the water']};
-function startTour(from=0){mode='tour';tourT=from;tourPaused=false;started=false;setTimeout(()=>started=true,400);UI.mode('tour');UI.paused(false);document.exitPointerLock?.()}
+function dry(){lev='deck';dive=false;kneeling=false;glide=null;auto=null;eyeY=EYE;if(parts)parts.by.glass.on=false;UI.sea(false,false)}
+function startTour(from=0){dry();mode='tour';tourT=from;tourPaused=false;started=false;setTimeout(()=>started=true,400);UI.mode('tour');UI.paused(false);document.exitPointerLock?.()}
 function pauseTour(){tourPaused=!tourPaused;UI.paused(tourPaused)}
 function exitTour(){if(mode!=='tour')return;mode='walk';yaw=vyaw;pitch=vpitch;UI.mode('walk');UI.caption();unstick()}
 function unstick(){for(let k=0;k<60&&!free(pos.x,pos.y);k++){const a=k*2.4,r=.03*k/3;if(free(pos.x+Math.cos(a)*r,pos.y+Math.sin(a)*r)){pos.x+=Math.cos(a)*r;pos.y+=Math.sin(a)*r}}}
@@ -309,43 +376,61 @@ const HS=[['bed','The Bed','King bed on a floating timber plinth, dressed in sat
 ['deck','Terrace Day Bed','Shaded outdoor sofa behind a timber privacy screen.',-1.75,5.95,.55],
 ['deck','Dining for Two','Round teak table with woven chairs.',1.17,6.42,.62,0],
 ['sun','Sun Loungers','Two woven loungers inside a louvred privacy fence.',3.9,4.2,.38],
-['sun','Steps to the Lagoon','Private stairs lead down into the water.',3.4,6.9,.25],
-['jetty','Your Front Door','Wooden bowl for rinsing sandy feet; the villa door stands open.',.1,.1,1.1]];
+['jetty','Your Front Door','The villa door stands open. Come in.',.1,.1,1.1]];
 HS.forEach(h=>h.w=V(h[3],h[4],h[5]));UI.hotspots(HS,i=>UI.info(HS[i]));
 function drawHS(z){const v=new THREE.Vector3();const jet=pos.y<-.9;HS.forEach((h,i)=>{let on=mode==='walk'&&UI.hsOn&&(h[6]===undefined||h[6]===+VIEW.hm)&&(jet?h[0]==='jetty':(h[0]===z||(h[0]==='deck'&&z==='sun'&&pos.y>5)||(h[0]==='sun'&&z==='deck'&&pos.x>1.4)));
   if(on){const d=h.w.distanceTo(camera.position);v.copy(h.w).project(camera);on=d<7.5&&d>.5&&v.z<1&&Math.abs(v.x)<.95&&Math.abs(v.y)<.92;if(on)UI.place(i,(v.x*.5+.5)*innerWidth,(-v.y*.5+.5)*innerHeight,Math.max(.75,1.15-d*.06))}UI.showHS(i,on)})}
 
 /* ---------- loop ---------- */
-let bob=0;
+let bob=0,stroke=0;
 function step(dt){
   if(mode==='tour'){if(!tourPaused){const e=Math.min(1,Math.min(tourT*60+.15,(1-tourT)*50+.12));tourT=Math.min(1,tourT+dt/TLEN*e)}
     const a=tourAt(tourT);pos.set(a.p.x,a.p.y);const k=1-Math.exp(-dt*5);vyaw+=wrap(a.yaw-vyaw)*k;vpitch+=(a.pitch-vpitch)*k;
     let c=CAP[0];for(const q of CAP)if(tourT>=q[0])c=q;if(VIEW.hm&&CAPH[c[1]])c=[0,...CAPH[c[1]]];if(VIEW.dusk&&CAPD[c[1]])c=[0,...CAPD[c[1]]];UI.caption(c[1],c[2],tourT);if(tourT>=1&&!tourPaused){exitTour()}}
   else if(mode==='walk'){
     let f=(key.f||0)-(key.b||0)+joy.y,s=(key.r||0)-(key.l||0)+joy.x;const l=Math.hypot(f,s);if(l>1){f/=l;s/=l}
-    const sp=(run?2.0:1.15)/S*1.15;const tx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*sp,ty=(Math.cos(yaw)*f+Math.sin(yaw)*s)*sp;
-    const k=1-Math.exp(-dt*(l>.01?8:10));vel.x+=(tx-vel.x)*k;vel.y+=(ty-vel.y)*k;
-    const n=Math.max(1,Math.ceil(vel.length()*dt/.04));for(let i=0;i<n;i++){const dx=vel.x*dt/n,dy=vel.y*dt/n;if(free(pos.x+dx,pos.y+dy)){pos.x+=dx;pos.y+=dy}else if(free(pos.x+dx,pos.y))pos.x+=dx,vel.y*=.5;else if(free(pos.x,pos.y+dy))pos.y+=dy,vel.x*=.5;else vel.multiplyScalar(.3)}
-    const q=1-Math.exp(-dt*32);vyaw+=wrap(yaw-vyaw)*q;vpitch+=(pitch-vpitch)*q}
-  else{const t=G.uTime.value;vyaw=.02+.05*Math.sin(t*.12);vpitch=-.03;pos.set(.05,-6.25+.2*Math.sin(t*.1))}
+    if(l>.05){auto=null;if(kneeling&&!glide)standUp()}
+    if(glide){const q=glide;q.t=Math.min(1,q.t+dt/q.dur);const k=ease(q.t);pos.set(q.x0+(q.x-q.x0)*k,q.y0+(q.y-q.y0)*k);yaw=vyaw=q.a0+q.da*k;pitch=vpitch=q.p0+(q.p-q.p0)*k;eyeY=q.e0+(q.e-q.e0)*k;vel.set(0,0);if(q.t>=1)glide=null;return}
+    if(auto){const w=auto[0],dx=w[0]-pos.x,dy=w[1]-pos.y,d=Math.hypot(dx,dy);if(d<.12){auto.shift();if(!auto.length)auto=null}else{const a=Math.atan2(-dx,dy);yaw+=wrap(a-yaw)*(1-Math.exp(-dt*3));pitch+=((lev==='deck'?-.22:lev==='stairs'?-.30:-.12)-pitch)*(1-Math.exp(-dt*2));f=Math.max(0,Math.cos(wrap(a-yaw)))*.72;s=0}}
+    if(kneeling)f=s=0;
+    const sea_=lev==='sea',sp=(run?2.0:1.15)/S*1.15*1.40*(sea_?dive?.62:.52:lev==='stairs'?.62:1),cp=dive?Math.max(.25,Math.cos(pitch)):1;const tx=(-Math.sin(yaw)*f*cp+Math.cos(yaw)*s)*sp,ty=(Math.cos(yaw)*f*cp+Math.sin(yaw)*s)*sp;      // walking pace, 40 % quicker than in version 3
+    const k=1-Math.exp(-dt*(sea_?2.2:l>.01?8:10));vel.x+=(tx-vel.x)*k;vel.y+=(ty-vel.y)*k;if(dive){dy_+=Math.sin(pitch)*f*sp*S*dt*1.05;const y0=life?life.bed(pos.x*S,-pos.y*S)-SEA+.38:-1;if(dy_<y0)dy_+=(y0-dy_)*Math.min(1,dt*6);if(dy_>-.10&&pitch>.12&&f>.1)setDive(false);dy_=Math.min(dy_,-.12)}
+    const n=Math.max(1,Math.ceil(vel.length()*dt/.04));for(let i=0;i<n;i++){const dx=vel.x*dt/n,dy=vel.y*dt/n;if(may(pos.x+dx,pos.y+dy)){pos.x+=dx;pos.y+=dy}else if(may(pos.x+dx,pos.y))pos.x+=dx,vel.y*=.5;else if(may(pos.x,pos.y+dy))pos.y+=dy,vel.x*=.5;else vel.multiplyScalar(.3);level()}
+    if(sea_){stroke+=vel.length()*dt;if(stroke>(dive?1.5:.95)){stroke=0;Sound.play('stroke',true,dive?.35:.7)}}
+    const q=1-Math.exp(-dt*32);vyaw+=wrap(yaw-vyaw)*q;vpitch+=(pitch-vpitch)*q;
+    const wv=life?life.wave(pos.x*S,-pos.y*S,G.uTime.value):0;let e=kneeling?.72:EYE;if(lev==='stairs')e=Math.max(stz(pos.x)+EYE,SEA+.24+wv);else if(sea_)e=dive?SEA+dy_:SEA+.24+wv*.95;eyeY+=(e-eyeY)*(1-Math.exp(-dt*(sea_?4.5:lev==='stairs'?9:12)))}
+  else{const t=G.uTime.value;vyaw=.02+.05*Math.sin(t*.12);vpitch=-.03;pos.set(.05,-6.785+.02*Math.sin(t*.1))}
 }
 function apply(dt){
-  const sp=mode==='walk'?vel.length():mode==='tour'&&!tourPaused?.35:0;bob+=dt*sp*7.2;
-  camera.position.copy(V(pos.x,pos.y,0));camera.position.y=EYE+Math.sin(bob)*.011*Math.min(1,sp*1.6);
-  camera.rotation.set(vpitch,vyaw,0,'YXZ');const fov=(camera.aspect<1?74:64)-zoom;if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix()}
-  const z=zoneAt(pos.x,pos.y),E=EX[z],k=TEST?1:1-Math.exp(-dt*1.9);ev*=Math.pow(E.ev/ev,k);outK*=Math.pow(E.out/outK,k);G.uOut.value=outK;inK*=Math.pow((E.in||1)/inK,k);G.uIn.value=inK;
+  const sp=mode==='walk'?vel.length():mode==='tour'&&!tourPaused?.35:0;bob+=dt*sp*5.6;
+  if(mode!=='walk')eyeY=EYE;camera.position.copy(V(pos.x,pos.y,0));camera.position.y=eyeY+(lev==='sea'||kneeling?0:Math.sin(bob)*.011*Math.min(1,sp*1.6));
+  camera.rotation.set(vpitch,vyaw,lev==='sea'?.016*Math.sin(G.uTime.value*.8)+.010*Math.sin(G.uTime.value*1.7):0,'YXZ');const fov=(camera.aspect<1?74:64)-zoom;if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix()}
+  const uw=lev==='sea'&&life&&camera.position.y<SEA+life.wave(camera.position.x,camera.position.z,G.uTime.value);if(life&&uw!==life.dive){life.setDive(!!uw);ev=EX[uw?'under':'swim'].ev;nb.show(true)}
+  const z=uw?'under':lev==='sea'||(lev==='stairs'&&pos.x<2.6)?'swim':zoneAt(pos.x,pos.y),E=EX[z],k=TEST?1:1-Math.exp(-dt*1.9);ev*=Math.pow(E.ev/ev,k);outK*=Math.pow(E.out/outK,k);G.uOut.value=outK;inK*=Math.pow((E.in||1)/inK,k);G.uIn.value=inK;
   mirrors[0].visible=z==='bath';mirrors[1].visible=z==='bed'||z==='deck';if(z!==lastZ){lastZ=z;const t=ORDER[z];for(const o of inner)o.renderOrder=t[o.userData.at]}camera.updateMatrixWorld();
-  G.uCamOut.value=z==='bed'||z==='bath'?0:1;Sound.zone(z);drawHS(z);return z}
-let frame=0;function render(){frame++;renderer.info.reset();G.uEV.value=ev;nb.cull(camera,lite?15:-1);renderer.render(scene,camera)}
+  G.uCamOut.value=z==='bed'||z==='bath'?0:1;Sound.zone(z);Sound.loop('under',uw?1:0);drawHS(z);
+  if(parts){if(parts.step(dt,pos)||!DB.length)DB=parts.blocks();water.step(dt,pos,z==='bath'||(z==='sun'&&pos.y<3.2));marks(z)}if(ppl)ppl.step(dt,pos,z,mode);return z}
+/* small round buttons on the things that can be used, and the words next to the pointer */
+const mv_=new THREE.Vector3();let mT=0,aim=null;
+function marks(z){const T=parts.T,show=mode==='walk'&&!glide;const L=[];for(let i=0;i<T.length;i++){const t=T[i];t.m=null;if(!show||!UI.hsOn&&!t.fixed||!parts.usable(t))continue;const c=parts.center(t),d=c.distanceTo(camera.position);if(d>t.reach+(isTouch?.3:.2)||d<.25)continue;mv_.copy(c).project(camera);if(mv_.z>1||Math.abs(mv_.x)>.94||Math.abs(mv_.y)>.86)continue;L.push([Math.hypot(mv_.x*camera.aspect,mv_.y)+d*.12,i,mv_.x,mv_.y,d])}
+  // where two buttons would lie on top of each other, only the nearer (or the open) one is shown
+  for(let i=L.length-1;i>=0;i--){const q=L[i],o=T[q[1]].on;if(L.some(r=>r!==q&&Math.hypot((r[2]-q[2])*innerWidth/2,(r[3]-q[3])*innerHeight/2)<40&&(T[r[1]].on&&!o||(T[r[1]].on===o&&(r[4]<q[4]||(r[4]===q[4]&&r[1]<q[1]))))))L.splice(i,1)}
+  L.sort((a,b)=>a[0]-b[0]);const n=isTouch?5:4,keep=L.slice(0,n);T.forEach((t,i)=>{const k=keep.find(q=>q[1]===i);UI.mark(i,k?[(k[2]*.5+.5)*innerWidth,(.5-k[3]*.5)*innerHeight,Math.max(.78,1.1-k[4]*.05)]:null,parts.words(t))});
+  const now=performance.now();if(now-mT>140){mT=now;const lk=document.pointerLockElement===cv;aim=show&&(lk||(mp.on&&!drag))?parts.pick(lk?0:mp.x,lk?0:mp.y):null;UI.aim(aim?parts.words(aim.t):'',lk);cv.style.cursor=aim&&!lk?'pointer':''}}
+let frame=0,fdt=.016;const gv=new THREE.Vector3();
+function render(){frame++;renderer.info.reset();G.uEV.value=ev;if(life){const z=lastZ;let on=z==='jetty'||z==='porch'||z==='deck'||z==='sun'||z==='swim';G.uGz.value=z==='bed'?1:0;if(z==='bed'){gv.set(.10,-.05,-4.05*S);const d=gv.distanceTo(camera.position);gv.project(camera);on=d<4.6&&gv.z<1&&Math.abs(gv.x)<1.5&&Math.abs(gv.y)<1.5}renderer.getDrawingBufferSize(G.uRes.value);life.size(G.uRes.value.x,G.uRes.value.y);life.draw(camera,fdt,on&&!(lite&&frame%2))}
+  nb.cull(camera,life?.dive?0:lite?15:-1);renderer.render(scene,camera)}
 let last=0,sdt=.0167;
-function loop(now){requestAnimationFrame(loop);const ms=last?now-last:16.7;last=now;govern(ms);const raw=Math.min(.1,ms/1000);sdt+=(raw-sdt)*.35;const dt=raw>.05?raw:sdt;G.uTime.value+=dt;step(dt);apply(dt);render()}
+function loop(now){requestAnimationFrame(loop);const ms=last?now-last:16.7;last=now;govern(ms);const raw=Math.min(.1,ms/1000);sdt+=(raw-sdt)*.35;const dt=raw>.05?raw:sdt;G.uTime.value+=dt;fdt=dt;step(dt);apply(dt);render()}
 
 /* ---------- ui wiring ---------- */
-UI.wire({tour:()=>{startTour(0);Sound.start()},walk:()=>{mode='walk';pos.set(.06,-4.3);yaw=pitch=vyaw=0;pitch=vpitch=-.03;UI.mode('walk');Sound.start()},pause:pauseTour,exit:exitTour,
-  reset:()=>{if(mode==='tour'){startTour(0);return}pos.set(.06,-4.3);yaw=vyaw=0;pitch=vpitch=-.03;zoom=0;vel.set(0,0);mode='walk';UI.mode('walk')},home:()=>{mode='idle';UI.mode('idle');document.exitPointerLock?.()},
-  go:(x,y,a)=>{UI.flash();setTimeout(()=>{pos.set(x,y);yaw=vyaw=a;pitch=vpitch=-.05;vel.set(0,0);mode='walk';UI.mode('walk')},260)},sound:()=>Sound.toggle(),dusk:()=>setView({...VIEW,dusk:!VIEW.dusk}),light:d=>setView({...VIEW,dusk:d}),hm:()=>setView({...VIEW,hm:!VIEW.hm}),full:()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{})},joy:(x,y)=>joy.set(x,y),touch:isTouch});
-window.__v={set PRO(v){PRO=v;probes()},VIEW,setView,applyView,LITS,EXS,EMIT,get hm(){return hmRoot},get flames(){return flames},resize,govern,get scale(){return scale},get lite(){return lite},PROBE,scene,camera,renderer,V,free,zoneAt,EX,G,HS,get mode(){return mode},get pos(){return pos},get tourT(){return tourT},key,
+UI.wire({tour:()=>{startTour(0);Sound.start()},walk:()=>{document.activeElement?.blur?.();dry();mode='walk';pos.set(.06,-4.3);yaw=pitch=vyaw=0;pitch=vpitch=-.03;UI.mode('walk');Sound.start()},pause:pauseTour,exit:exitTour,
+  reset:()=>{if(mode==='tour'){startTour(0);return}dry();pos.set(.06,-4.3);yaw=vyaw=0;pitch=vpitch=-.03;zoom=0;vel.set(0,0);mode='walk';UI.mode('walk')},home:()=>{dry();mode='idle';UI.mode('idle');document.exitPointerLock?.()},
+  go:(x,y,a)=>{UI.flash();setTimeout(()=>{dry();pos.set(x,y);yaw=vyaw=a;pitch=vpitch=-.05;vel.set(0,0);mode='walk';UI.mode('walk')},260)},sound:()=>Sound.toggle(),dusk:()=>setView({...VIEW,dusk:!VIEW.dusk}),light:d=>setView({...VIEW,dusk:d}),hm:()=>setView({...VIEW,hm:!VIEW.hm}),full:()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{})},joy:(x,y)=>joy.set(x,y),touch:isTouch});
+UI.actions({mark:i=>{document.activeElement?.blur?.();use(parts.T[i])},dive:()=>setDive(!dive),leave:leaveSea,hs:HS});
+window.__v={get parts(){return parts},get water(){return water},get life(){return life},get ppl(){return ppl},use,setDive,leaveSea,walkIn,Sound,V4O,inner,get lev(){return lev},set lev(v){lev=v},get eyeY(){return eyeY},set eyeY(v){eyeY=v},get dy(){return dy_},set dy(v){dy_=v},get dive(){return dive},set dive(v){dive=v},vel,render,set yaw(v){yaw=vyaw=v},set pitch(v){pitch=vpitch=v},set PRO(v){PRO=v;probes()},VIEW,setView,applyView,LITS,EXS,EMIT,get hm(){return hmRoot},get flames(){return flames},resize,govern,get scale(){return scale},get lite(){return lite},PROBE,scene,camera,renderer,V,free,zoneAt,EX,G,HS,get mode(){return mode},get pos(){return pos},get tourT(){return tourT},key,
   startTour,exitTour,pauseTour,step:(dt)=>{step(dt);apply(dt)},mats,
-  shot(x,y,a,p,fov){mode='walk';pos.set(x,y);yaw=vyaw=a;pitch=vpitch=p||0;vel.set(0,0);apply(.016);if(fov){camera.fov=fov;camera.updateProjectionMatrix()}render()},
+  shot(x,y,a,p,fov){mode='walk';kneeling=false;glide=null;if(lev!=='sea')eyeY=EYE;pos.set(x,y);yaw=vyaw=a;pitch=vpitch=p||0;vel.set(0,0);apply(.016);if(fov){camera.fov=fov;camera.updateProjectionMatrix()}render()},
+  shotQ(x,y,a,p){mode='walk';kneeling=false;glide=null;if(lev!=='sea')eyeY=EYE;pos.set(x,y);yaw=vyaw=a;pitch=vpitch=p||0;vel.set(0,0);apply(.001)},
   shotAt(u){const a=tourAt(u);mode='walk';pos.set(a.p.x,a.p.y);yaw=vyaw=a.yaw;pitch=vpitch=a.pitch;apply(.016);render()},setEV(z,e,o){EX[z]={ev:e,out:o}}};
-build().then(()=>{window.__ready=true;if(TEST){step(.016);apply(.016);render()}else requestAnimationFrame(loop);UI.ready()}).catch(e=>{console.error(e);UI.fail(e)});
+build().then(()=>{window.__ready=true;if(TEST){step(.016);apply(.016);render()}else requestAnimationFrame(loop);UI.ready();setTimeout(()=>later(),TEST?10:700)}).catch(e=>{console.error(e);UI.fail(e)});

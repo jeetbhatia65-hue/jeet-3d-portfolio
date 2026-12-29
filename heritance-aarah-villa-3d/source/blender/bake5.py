@@ -29,6 +29,8 @@ if TEST:
     for k,(x,y,a,p,f,ex) in enumerate(((.25,1.30,0,-.08,64,3.6),(.1,4.75,math.pi,-.12,64,3.6),(-.3,5.6,-.55,-.06,60,2.4),(2.35,.55,-1.0,-.20,60,3.6),(2.2,6.2,2.45,.05,64,2.4))):
         co.location=(x*S,y*S,1.55);co.rotation_euler=Euler((math.pi/2+p,0,a),'XYZ');cam.angle=math.radians(f);sc.view_settings.exposure=math.log2(ex);sc.render.filepath=f'/home/claude/work/dt{k}.png';bpy.ops.render.render(write_still=True)
     sys.exit()
+exec(open('/home/claude/v4add.py').read())
+if at=='bath': v4add(BATHSET,True)
 o=bpy.data.objects[at];bpy.ops.object.select_all(action='DESELECT');o.select_set(True);bpy.context.view_layer.objects.active=o;o.data.uv_layers.active=o.data.uv_layers['LM']
 def bake(direct,indirect,tag):
     im=bpy.data.images.new(tag,SIZE,SIZE,float_buffer=True,alpha=False);im.colorspace_settings.name='Non-Color' if 'Non-Color' in [i.name for i in im.colorspace_settings.bl_rna.properties['name'].enum_items] else im.colorspace_settings.name

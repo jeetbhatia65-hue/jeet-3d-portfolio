@@ -1,4 +1,4 @@
-# Heritance Aarah villa walkthrough, version 3: source
+# Heritance Aarah villa walkthrough, version 4: source
 
 Independent recreation measured from the reference video. Not an official resort site.
 Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
@@ -9,6 +9,7 @@ Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
 - `build/`: `villa.blend`, `hm.blend` (honeymoon props), compressed models (`villa.opt.glb`, `props.opt.glb`, `hm.bin`), colliders (`col.json`), tour route (`path.json`), light levels (`lm.json` day, `lm2.json` sunset).
 - `b2/`: finished textures and light maps (`tex/`), wave settings (`sea.json`), sunset sun position (`dusk.json`).
 - `material-maker/`: `resort_wicker.ptex`, the editable wicker material.
+- `v4/`: everything new in version 4: moving parts, taps, shower, sign, sea life (`life/`), guests and vehicles (`ppl/`), sounds (`snd/`).
 
 ## Order to rebuild everything
 1. `tex.py`, `tex2.py`, `tex3.py`, `crease.py`, `fruit.py`, `hmtex.py`: materials (see Asset credits)
@@ -18,9 +19,25 @@ Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
 5. `hm.py`, `hmbake.py -- day`, `hmbake.py -- dusk`, `hmexport.py`, `node web/hmenc.mjs`: honeymoon props and their light
 6. `exp.py`, `pack.sh`, then `node build.mjs` in `web/`
 
+### New in version 4
+1. `edit4.py`: takes the finished villa apart where things have to move (doors, drawers, cupboards), opens the slab under the glass floor, removes ladder, bowl, old taps and shower. Then `exp.py`, `pack.sh`
+2. `goods.py`, `v4.py`, `v4bake.py -- day .45`, `v4bake.py -- dusk .45`, `v4exp.py`, `node web/v4enc.mjs`: drawers and contents, taps, shower, sea stairs, J3D board, each with its own light
+3. `tvcard.py`: the maker's card on the television
+4. `life/fishmake.py` to `fishmake4.py`, `reef.py`, `lifexp.py`, `node web/genc.mjs life`: fish, rays, sharks, seahorses, starfish, coral garden
+5. `ppl/clips.py`, `cast.py`, `rbp.py`, `export.py`, `dogp.py`, `veh.py`, `pack.py`, `node web/pplenc.mjs`: guests, dog, bicycles, golf cart and their motions. The scripts need the Rocketbox, MakeHuman and CMU downloads named in `THIRD-PARTY.md`
+6. `snd/synth.py`: taps, bath, shower, drawers, doors, splashes, bell and cart, all calculated
+
 ## Views
 - `?view=sunset`, `?view=honeymoon` or `?view=sunset,honeymoon` at the end of the link opens the page that way.
 - Light maps: `lm_*` day, `ls_*` sunset, `hx_*` contact shade and candle glow of the honeymoon props.
+
+## What changed from version 3
+- Walking is 40 % faster. The bathroom ladder, the bowl on the jetty, the lantern on the deck and the candles on the floor are gone.
+- Doors, drawers, cupboards, mini bar, taps, bath and shower work, with sound.
+- The glass floor is clear. Fish, rays, small sharks, seahorses and starfish live below it and in the lagoon. Light is bent by the water as it should be.
+- Visitors can take the stairs into the sea, swim and dive.
+- Guests walk and cycle on the jetty, a butler drives a golf cart, families and a dog swim by the neighbouring villas. They make way for each other and for the visitor.
+- The television and a board on the hut wall show the maker's name and open WhatsApp.
 
 ## What changed from version 2
 - Woods, wicker, leather, fruit and metals use measured values or new photo scans, matched to colours in the video.
@@ -38,6 +55,7 @@ Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
 - Objects on shelves, the TV picture, and the swirl and bird artwork (same style, not a trace).
 - The day sky has more clouds than the day in the video.
 - The sunset and the honeymoon set-up are not in the video. The direction of the sunset is a choice, not a measurement.
+- Guests, animals, vehicles and the contents of drawers are invented. Only a few cupboard shelves are visible in the video.
 - Guest name and logos were left out.
 
 ## Not modelled
@@ -49,4 +67,5 @@ Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
 - Physically Based (physicallybased.info, CC0): measured values for metals, porcelain, concrete and blacks
 - Material Maker (materialmaker.org, MIT): used to design the wicker
 - Three.js, meshoptimizer (MIT)
+- People, animals and motions: see `THIRD-PARTY.md`
 - The original scans are not in this package. Download them by the names above into `dl/ph/`, `dl/acg/` and `dl/m/` if you want to remake the textures.

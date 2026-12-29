@@ -186,9 +186,8 @@ def candle(x,y,z,r,h,seed=0,fl=1.0):
     r,h=r/S,h/S;q=r*.80
     lathe([(1e-4,.0),(r,.0),(r*1.0,h*.5),(r*.985,h*.93),(r*.95,h*.985),(q,h),(q*.93,h-.006),(q*.55,h-.0115),(1e-4,h-.012)],'wax',K,M=T(x,y,z,seed*50),seg=26,ang=50)
     cyl((x,y,z+h-.012),(x+.001,y,z+h+.0035),.0011,'black',K,r1=.0008,seg=6);FL.append([x*S,y*S,(z+h+.0035)*S,fl])
-for x,y,r,h in((2.700,1.44,.036,.150),(2.690,1.335,.034,.095),(2.655,1.40,.031,.065),(2.72,.735,.036,.120),(2.795,.665,.033,.080),(2.705,.645,.030,.060),(2.86,2.075,.036,.140),(2.965,2.12,.034,.090),(2.87,2.165,.030,.062)):
-    candle(x,y,drop(x,y,.05)[0]+.0005,r,h,U(0,1))
-HX+=[[2.62*S,2.76*S,1.30*S,1.49*S],[2.66*S,2.84*S,.60*S,.78*S],[2.80*S,3.02*S,2.03*S,2.22*S]]
+for x,y,r,h in((3.350,.250,.036,.150),(3.455,.268,.034,.095),(3.405,.168,.031,.065),(3.340,-1.150,.036,.120),(3.440,-1.175,.033,.080),(3.390,-1.075,.030,.060)):      # on the vanity, never on the floor
+    candle(x,y,drop(x,y,.66)[0]+.0005,r,h,U(0,1))
 # ---------------------------------------------------------------- table for two on the terrace
 tx,ty=1.17,6.42;tz=.5425
 def rose(M,cell=0,R=.031,H=.040,n=22,seed=0):
@@ -238,7 +237,7 @@ for k in range(26):
     a=U(0,6.283);r=U(.05,.30);lay(PB,tx+r*math.cos(a),ty+r*math.sin(a),tz+.012) if r>.16 else 0
 for k in range(34): x,y=U(-.9,2.0),U(5.4,6.95);(lay(PB,x,y,.06) if (x-tx)**2+(y-ty)**2>.05 else 0)
 # ---------------------------------------------------------------- scanned lanterns with a candle inside
-def lantern(x,y,rz,z=0,k=1):
+def lantern(x,y,rz,z=0,k=1,hang=None):
     key='lant'
     if key not in _IM:
         old=set(bpy.data.objects);bpy.ops.import_scene.gltf(filepath='/home/claude/dl/m/wooden_lantern_01.glb');new=[o for o in bpy.data.objects if o not in old];bpy.context.view_layer.update();out=dict(wood=[[],[],[]],glass=[[],[],[]])
@@ -260,8 +259,11 @@ def lantern(x,y,rz,z=0,k=1):
     for kind,m in(('wood','lantern'),('glass','lpane')):
         V_,F_,U_=out[kind];ob=emit([tuple((np.array(p)-c)*k/S) for p in V_],F_,m,K,uv=U_,M=M,ang=40)
         if kind=='glass': bm=bmesh.new();bm.from_mesh(ob.data);bmesh.ops.subdivide_edges(bm,edges=[e for e in bm.edges if e.calc_length()>.02],cuts=5,use_grid_fill=True);bmesh.ops.triangulate(bm,faces=bm.faces);bm.to_mesh(ob.data);bm.free()
-    candle(x,y,z+.036*k/S,.034,.105,.2,1.15);HX.append([(x-.10)*S,(x+.10)*S,(y-.10)*S,(y+.10)*S])
-for x,y,a in((-1.115,6.905,20),(1.965,6.86,-24),(1.545,5.40,8),(2.52,6.29,35)): lantern(x,y,a,drop(x,y,.10)[0]+.0005)
+    candle(x,y,z+.036*k/S,.034,.105,.2,1.15);top_=float((np.array(out['wood'][0])[:,2].max()-c[2])*k/S)
+    if hang:                       # on a rope from the beam, above head height
+        for s_ in(-1,1): tube([(x,y,z+top_-.006),(x+s_*.004,y,z+top_+.02),(x+s_*.003,y,hang-.02),(x+s_*.050,y,hang+.012),(x+s_*.052,y,hang+.10)],.0052,'cable',K,seg=6)
+for x,y,a in((-.80,7.0,20),(.55,7.0,-18)): lantern(x,y,a,1.735,hang=2.545)
+for x,y,a in((4.67,2.72,30),(3.905,3.40,10)): lantern(x,y,a,drop(x,y,.75)[0]+.0005)
 # ---------------------------------------------------------------- string lights
 BL=[]
 def strand(p,q,sag,gap=.27,seed=0):

@@ -1,0 +1,1 @@
+cd /home/claude && python3 edit4.py 2>&1 | grep -E "glass|shaft|Error|Trace"; python3 exp.py 2>&1 | grep -E "Error:|Trace"; bash pack.sh >/dev/null 2>&1; ls -la build/villa.opt.glb build/props.opt.glb | awk '{print $5,$9}'
