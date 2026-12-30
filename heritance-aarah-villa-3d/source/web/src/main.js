@@ -2,15 +2,18 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {Reflector} from 'three/addons/objects/Reflector.js';
-import {MD,LMAX,LMAX2,COL,SEAD,DUSK,HMH,V4H,LIFEH} from './data.js';
+import {MD,LMAX,LMAX2,COL,SEAD,DUSK,HMH,V4H,V6H,LIFEH,LIFE6H} from './data.js';
 import {COMMON,VERT,FRAG,THATCH_F,SKY_F,SEA_V,SEA_F,FLAME_V,FLAME_F,TUB_F} from './glsl.js';
-import {thatchGeo,buildNeighbours} from './outside.js';
+import {thatchGeo,buildNeighbours,bayGeo} from './outside.js';
 import {UI} from './ui.js';
 import {Sound} from './sound.js';
 import {makeParts} from './parts.js';
 import {makeWater} from './water.js';
 import {makeSea} from './sealife.js';
-import {makePeople} from './people.js';
+import {lifeSpots} from './life6.js';
+import {makePeople,BAY} from './people.js';
+import {makeMusic} from './music.js';
+import {makeTV} from './tv.js';
 import {makeButler,measure} from './butler.js';
 import {makeEscort} from './escort.js';
 import {Voice} from './voice.js';
@@ -33,13 +36,13 @@ const EYE=1.55;
 
 /* ---------- assets (embedded, so the file opens by double-click) ---------- */
 const A=window.ASSETS||{},VER=window.VER||'';
-const ALL=window.FILES||Object.keys(A),LAZY={day:/^(lm_|sky\.)/,dusk:/^(ls_|sky2)/,hm:/^(hx_|petal|leaf|lantern|hm\.)/,snd:/^snd_/,sea:/^life/,box:/^(v4b\.|goods)/,btl:/^(ppl_)?btl/,vo:/^vo_/,ppl:/^ppl(?!_btl)/},have={day:!VIEW.dusk,dusk:VIEW.dusk,hm:VIEW.hm,snd:false,sea:false,box:false,btl:false,vo:false,ppl:false};   // the other light and the honeymoon props load when they are first asked for
+const ALL=window.FILES||Object.keys(A),LAZY={day:/^(lm_|sky\.)/,dusk:/^(ls_|sky2)/,hm:/^(hx_|petal|leaf|lantern|hm\.)/,snd:/^snd_/,sea:/^life/,box:/^(v4b\.|goods)/,btl:/^(ppl_)?btl/,vo:/^vo_/,ppl:/^ppl(?!_btl)/,mu:/^mu_/,vid:/^tvf/},have={day:!VIEW.dusk,dusk:VIEW.dusk,hm:VIEW.hm,snd:false,sea:false,box:false,btl:false,vo:false,ppl:false,mu:false,vid:false};   // the other light and the honeymoon props load when they are first asked for
 const keys=ALL.filter(k=>Object.keys(LAZY).every(s=>!LAZY[s].test(k)||have[s]));let done=0;const total=keys.length+5;
 const tick0=()=>{done++;UI.progress(done/total)},tick=tick0;
 const b64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
 const TEX={};
 async function bytes(k){ // embedded in the offline file, separate files on the web
-  if(A[k]){const u=b64(A[k]);delete A[k];return u}
+  if(A[k]){const u=b64(A[k]);if(!/^mu_/.test(k))delete A[k];return u}
   for(let t=0;;t++)try{const r=await fetch('assets/'+k+'?v='+VER);if(!r.ok)throw new Error(k+' '+r.status);return new Uint8Array(await r.arrayBuffer())}catch(e){if(t>2)throw e;await new Promise(r=>setTimeout(r,700*(t+1)))}}
 const pool=(list,n,f)=>{const q=[...list];return Promise.all(Array.from({length:n},async()=>{while(q.length)await f(q.shift())}))};
 let PREMUL=false;
@@ -93,6 +96,7 @@ const ZONE={vbed:'bed',vbath:'bath',vout:'out',bed:'bed',furn:'bed',bath:'bath',
 const PROBE={bed:{pos:V(.1,3.0,1.05),box:[V(-1.75,5.15,0),V(2.05,.95,2.6)],dom:new THREE.Vector3(.05,.45,-1)},
              bath:{pos:V(2.75,.6,1.05),box:[V(2.02,2.4,0),V(3.64,-1.28,2.22)],dom:new THREE.Vector3(.75,.35,-.65)},
              shw:{pos:V(1.66,-.80,1.28),box:[V(1.005,-.46,0),V(2.05,-1.26,2.22)],dom:new THREE.Vector3(1,.35,.1)},
+             wc:{pos:V(1.72,.10,1.02),box:[V(1.005,.42,0),V(2.05,-.45,2.22)],dom:new THREE.Vector3(1,.45,-.1)},
              out:{pos:V(1.0,-3.2,1.2),box:null,dom:new THREE.Vector3(.15,1,-.35)},deck:{pos:V(.55,6.35,1.12),box:null,dom:new THREE.Vector3(.15,1,-.35)},sea:{pos:V(.6,8.3,1.05),box:null,dom:new THREE.Vector3(0,1,0)}};
 for(const p of Object.values(PROBE)){p.dom.normalize();p.env={value:null};if(p.box){const a=p.box[0].clone().min(p.box[1]),b=p.box[0].clone().max(p.box[1]);p.box=[a,b]}}
 const mats={};
@@ -103,16 +107,16 @@ const CREASE={satin:[1.6,.05],whitelinen:[1.4,.05],greylinen:[1.6,.10],greylinen
 const SPEC={floor:1.2,swirl:1.15,frame:.9};
 const REF=z=>VIEW.dusk?(z==='out'?.16:.05):z==='out'?.5:.10;      // how bright a surface must be to count as open to the room
 function EMIT(n,zone,d){ // light that comes out of lamps, and through cloth
-  if(VIEW.dusk){if(d.e)return[2.0,1.15,.50];if(n==='shade')return[.17,.105,.048];if(n==='lampglass')return[.42,.29,.165];if(n==='lampout')return[2.4,1.45,.68];if(n==='bulb')return[2.2,1.35,.62];
+  if(VIEW.dusk){if(n==='lamp6')return[4.2,3.2,2.05];if(d.e)return[2.0,1.15,.50];if(n==='shade')return[.17,.105,.048];if(n==='lampglass')return[.42,.29,.165];if(n==='lampout')return[2.4,1.45,.68];if(n==='bulb')return[2.2,1.35,.62];
     if(n==='blind')return[.0022,.0011,.0005];if(n==='curtain'&&zone==='bed')return[.0055,.0030,.0016];if(n==='sheer')return[.018,.0105,.0060];return[0,0,0]}
-  if(d.e)return[3.2,2.0,.95];if(n==='blind')return[.0042,.0026,.0019];if(n==='curtain'&&zone==='bed')return[.006,.0058,.0054];if(n==='sheer')return[.03,.03,.031];if(n==='shade')return[.012,.010,.007];return[0,0,0]}
+  if(n==='lamp6')return[5.2,4.5,3.4];  if(d.e)return[3.2,2.0,.95];if(n==='blind')return[.0042,.0026,.0019];if(n==='curtain'&&zone==='bed')return[.006,.0058,.0054];if(n==='sheer')return[.03,.03,.031];if(n==='shade')return[.012,.010,.007];return[0,0,0]}
 export function makeMat(name,atlas,o={}){
   const key=name+'|'+atlas+(o.k||'');if(mats[key])return mats[key];
   const d=MD[name]||{c:[128,128,128]},zone=ZONE[atlas]||'out',P=PROBE[o.probe||zone],[su,sv]=d.s||[1,1];
   const lm=o.lm!==false&&!Q.has('nolm')&&!d.e&&LMT(atlas)||null,fab=FAB.test(name),matt=MATT.test(name);
   const c=new THREE.Color().setRGB(...(d.c||[255,255,255]).map(v=>v/255),THREE.SRGBColorSpace);const n=d.tex||d.n;
   const u={uTint:{value:new THREE.Vector3(c.r,c.g,c.b)},uEmit:{value:new THREE.Vector3()},uRep:{value:new THREE.Vector2(1/su,1/sv)},uRough:{value:d.tex&&TEX[d.tex+'_n']?1:d.r??.8},uMetal:{value:d.metal?1:0},
-    uSpec:{value:fab?0:matt?.12:COAT[name]?SPEC[name]||1:name==='stile'?.10:name==='rattan'?1.15:name==='blackmetal'?.6:d.metal?1:.9},uCn:{value:COAT[name]??1},uFuzz:{value:fab?(/velvet|terry|navy/.test(name)?1.1:.38):0},uNk:{value:NK[name]??.8},uOp:{value:d.op||1},
+    uSpec:{value:fab?0:matt?.12:COAT[name]?SPEC[name]||1:name==='stile'?.10:name==='rattan'?1.15:name==='blackmetal'?.6:name==='ceramic6'?1.4:name==='seat6'?1.2:d.metal?1:.9},uCn:{value:COAT[name]??1},uFuzz:{value:fab?(/velvet|terry|navy/.test(name)?1.1:.38):0},uNk:{value:NK[name]??.8},uOp:{value:d.op||1},
     uLM:{value:lm?LMX(atlas):1},uSunK:{value:1},uRef:{value:REF(zone)},uDom:{value:P.dom},uDomK:{value:zone==='out'?.9:1.25},uEnvK:{value:1},uEnv:P.env,uLmap:{value:lm},uMap:{value:d.tex?TEX[d.tex+'_c']:null},uNrm:{value:n?TEX[n+'_n']||null:null}};
   for(const k of SHARED)u[k]=G[k];
   if(P.box){u.uB0={value:P.box[0]};u.uB1={value:P.box[1]};u.uBP={value:P.pos}}
@@ -164,12 +168,22 @@ function waterMask(){ // silhouette of the villas seen from the sun: their shado
   G.uMask.value=rt.texture;G.uMaskM.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)}
 
 /* ---------- scene ---------- */
-let sea,sky,nb,mirrors=[];const extParts=[],inner=[],MOVERS=[];let parts,water,life,ppl,btl,escort;
+let sea,sky,nb,mirrors=[];const extParts=[],inner=[],MOVERS=[];let parts,water,life,ppl,btl,escort,music,tv;
 /* three old bottles make room for the wine, the ice bucket and the spirits (plan units) */
-const OLDB=[[-1.125,-1.055,.665,.735,.672,.918],[-.990,-.910,.660,.740,.672,.935],[-.735,-.585,.595,.665,1.128,1.300]];
-function cut(o,mn){if(!/^(wine|red|white|paper|bottleglass)$/.test(mn)||!o.geometry.index)return;const p=o.geometry.attributes.position,ix=o.geometry.index,v=new THREE.Vector3(),k=[],inb=i=>{v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);const x=v.x/S,y=-v.z/S,z=v.y/S;return OLDB.findIndex(b=>x>b[0]&&x<b[1]&&y>b[2]&&y<b[3]&&z>b[4]&&z<b[5])};
+const OLDB=[[-1.125,-1.055,.665,.735,.672,.918],[-.990,-.910,.660,.740,.672,.935],[-.735,-.585,.595,.665,1.128,1.300],
+  [1.13,1.62,-.06,.28,-.01,.67],[1.135,1.151,.04,.18,.69,.79],[1.55,1.81,.28,.405,.55,.78],[1.28,1.58,4.12,4.42,.29,.41]];      // and the first toilet, its paper and the plain speaker make room for the new ones
+function cut(o,mn){if(!/^(wine|red|white|paper|bottleglass|ceramic|blackplastic|chrome|speaker|gold)$/.test(mn)||!o.geometry.index)return;const p=o.geometry.attributes.position,ix=o.geometry.index,v=new THREE.Vector3(),k=[],inb=i=>{v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);const x=v.x/S,y=-v.z/S,z=v.y/S;return OLDB.findIndex(b=>x>b[0]&&x<b[1]&&y>b[2]&&y<b[3]&&z>b[4]&&z<b[5])};
   for(let i=0;i<ix.count;i+=3){const a=inb(ix.getX(i));if(a>=0&&inb(ix.getX(i+1))===a&&inb(ix.getX(i+2))===a)continue;k.push(ix.getX(i),ix.getX(i+1),ix.getX(i+2))}if(k.length<ix.count)o.geometry.setIndex(k)}
+/* the bedroom's wall panel ran on into the toilet room and hid its tiled wall: it ends where the tiles begin */
+function slab(o,X=1.0){const g=o.geometry,p=g.attributes.position,ix=g.index,T=['uv','uv1'].map(n=>g.attributes[n]).filter(Boolean),v=new THREE.Vector3(),inv=o.matrixWorld.clone().invert(),P=i=>{v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);return[v.x/S,-v.z/S,v.y/S]},k=[],Q=new Map();
+  for(let i=0;i<ix.count;i+=3){const t=[0,1,2].map(j=>ix.getX(i+j)),q=t.map(P),x=q.map(a=>a[0]),y=q.map(a=>a[1]),x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y);
+    if(y0>.325&&y1<.4305&&x1>X+.2&&x1<2.2){if(x0>X+.2){if(y0<.335)continue}else if(y0<.335||y1-y0>.05)t.forEach((a,j)=>Q.set(a,q[j]))}k.push(...t)}
+  const L=[...Q],R=L.filter(([,a])=>a[0]>X+.2);for(const [i,a] of R){const w=L.filter(([,b])=>b[0]<X-.2).sort((b,c)=>Math.hypot(b[1][1]-a[1],b[1][2]-a[2])-Math.hypot(c[1][1]-a[1],c[1][2]-a[2]))[0];if(!w)continue;const j=w[0],f=(X-w[1][0])/(a[0]-w[1][0]);
+    v.set(X*S,a[2]*S,-a[1]*S).applyMatrix4(inv);p.setXYZ(i,v.x,v.y,v.z);for(const u of T)u.setXY(i,u.getX(j)+(u.getX(i)-u.getX(j))*f,u.getY(j)+(u.getY(i)-u.getY(j))*f)}
+  g.setIndex(k);p.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();return R.length}
+function gate(o){const p=o.geometry.attributes.position,ix=o.geometry.index,v=new THREE.Vector3(),k=[],q=i=>{v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);const x=v.x/S,y=-v.z/S,d=.18*Math.cos(.06*x),l=Math.hypot(1,d),e=(y-yc(x))*S/l,f=x+d/l*e/S;return e<-.9&&f>BAY.x0-.01&&f<BAY.x1+.01};for(let i=0;i<ix.count;i+=3)if(!(q(ix.getX(i))&&q(ix.getX(i+1))&&q(ix.getX(i+2))))k.push(ix.getX(i),ix.getX(i+1),ix.getX(i+2));o.geometry.setIndex(k)}
 const pause_=()=>new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=()=>r();c.port2.postMessage(0)});
+let tvMesh=null,bay=null;
 async function build(){
   UI.progress(0,'Unpacking materials');await loadTextures();
   G.uNoise.value=noiseTex();G.uSky.value=TEX[VIEW.dusk?'sky2':'sky'];G.uA.value=TEX.seaA;G.uB.value=TEX.seaB;G.uSand.value=TEX.sand_c;G.uReef.value=TEX.reef_c;G.uSl.value.set(SEAD.seaA.m,SEAD.seaB.m);
@@ -178,26 +192,32 @@ async function build(){
   for(const file of['villa.glb','props.glb']){
   const g=await L.parseAsync((await bytes(file)).buffer,'');tick();
   const root=g.scene;scene.add(root);root.updateMatrixWorld(true);
-  const gone=[];root.traverse(o=>{if(!o.isMesh)return;let n=o;while(n.parent!==root)n=n.parent;const [at,part]=n.name.split('~'),mn=o.material.name;if(part==='entry'){gone.push(o);return}if(part)MOVERS.push([part,o]);cut(o,mn);
+  const gone=[];root.traverse(o=>{if(!o.isMesh)return;let n=o;while(n.parent!==root)n=n.parent;const [at,part]=n.name.split('~'),mn=o.material.name;if(part==='entry'){gone.push(o);return}if(part)MOVERS.push([part,o]);cut(o,mn);if(at==='bed'&&mn==='plaster')window.__slab=slab(o);if(at==='jet'&&mn==='jettyedge')gate(o);
     if(at.startsWith('G_')){
       o.userData.nomask=at!=='G_frost';if(mn==='mirror'){o.visible=false;return}
       if(mn==='frost'){o.material=frostMat();MOVERS.push(['wcdoor',o]);return}
-      if(mn==='tvscreen'){o.material=new THREE.ShaderMaterial({uniforms:{...pick(),t:{value:TEX.tv_c},env:PROBE.bed.env},vertexShader:`varying vec2 vU;varying vec3 vW,vN;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}`,
-        fragmentShader:COMMON+`uniform sampler2D t;uniform samplerCube env;varying vec2 vU;varying vec3 vW,vN;void main(){vec3 v=normalize(vW-cameraPosition),n=normalize(vN);if(dot(n,v)>0.)n=-n;float f=.04+.96*pow(1.-max(dot(-v,n),0.),5.);vec3 c=texture2D(t,vU).rgb*.115+textureLod(env,reflect(v,n),1.5).rgb*f*.8;gl_FragColor=vec4(fin(c),1.);}`});return}
+      if(mn==='tvscreen'){o.material=new THREE.ShaderMaterial({uniforms:{...pick(),t:{value:TEX.tv_c},tV:{value:TEX.tv_c},uV:{value:0},uW:{value:0},env:PROBE.bed.env},vertexShader:`varying vec2 vU;varying vec3 vW,vN;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}`,
+        fragmentShader:COMMON+`uniform sampler2D t,tV;uniform float uV,uW;uniform samplerCube env;varying vec2 vU;varying vec3 vW,vN;void main(){vec3 v=normalize(vW-cameraPosition),n=normalize(vN);if(dot(n,v)>0.)n=-n;float f=.04+.96*pow(1.-max(dot(-v,n),0.),5.);vec3 s=texture2D(tV,vU).rgb,p=mix(texture2D(t,vU).rgb,s*(s*(s*.305306+.682171)+.012523),uV),r=textureLod(env,reflect(v,n),1.5).rgb*f*.8;
+          vec3 c=fin(p*.105*mix(1.,1.0,uV)+r);gl_FragColor=vec4(mix(c,mix(c,min(s+fin(r)*.35,1.),uV),uW*(1.-uLin)),1.);}`});tvMesh=o;return}
       o.material=mn==='glassfloor'?glassMat('bed',{tint:[.7,.95,.9],a:.012,k:.30}):mn==='bowlwater'?glassMat('out',{tint:[.5,.55,.55],a:.25}):mn==='bottleglass'?glassMat('bed',{a:.10,f0:.10,k:1.6}):glassMat('bed',{a:.02,k:.22});
       o.renderOrder=3;return}
     o.material=makeMat(mn,at);o.userData.z=ZONE[at];o.userData.at=at;inner.push(o);if(at==='ext')extParts.push(o)});for(const o of gone)o.parent.remove(o)}
-  parts=makeParts({scene,S,V,move:V4H.move,camera,inner,Sound,UI,onWater:(id,on)=>water.set(id,on),link:openChat,zoneNow:()=>lastZ,actions:{glass:kneel,sea:walkIn}});
+  parts=makeParts({scene,S,V,move:V4H.move,camera,inner,Sound,UI,onWater:(id,on)=>water.set(id,on),link:openChat,zoneNow:()=>lastZ,actions:{glass:kneel,sea:walkIn,tv:watchTV,cart:sitIn,stereo:()=>{const n=music?.tap();UI.note(n?'Playing '+n:'Music off')}}});parts.by.stereo.txt=()=>music?.next()||'Play music';parts.by.cart.when=()=>!!ppl?.mine&&!ride;
   {const p=[],n=[],t=[],l=[],ix=[];for(const [x0,x1,y0,y1] of [[-1.18,-.455,.88,1.002],[.616,1.824,.94,1.002],[-1.598,-1.203,.94,1.002]]){const k=p.length/3;for(const [x,y,q] of [[x0,y0,.42],[x1,y0,.42],[x1,y1,1],[x0,y1,1]]){p.push(x*S,-.0012,-y*S);n.push(0,1,0);t.push(x*S,y*S);l.push(q,q*.96,q*.9,0)}ix.push(k,k+1,k+2,k,k+2,k+3)}
    const g=new THREE.BufferGeometry(),f=(a,c)=>new THREE.Float32BufferAttribute(a,c);g.setAttribute('position',f(p,3));g.setAttribute('normal',f(n,3));g.setAttribute('uv',f(t,2));g.setIndex(ix);g.userData.L=[f(l,4),f(l,4)];const o=new THREE.Mesh(g,makeMat('floor','vbed',{vl:1,k:'gap'}));o.userData={z:'bed',at:'furn',lx:[.030,.016]};V4O.push(o);inner.push(o);scene.add(o)}      // the strip of floor in front of the cupboards
-  UI.marks(parts.T);await buildV4(0);for(const [n,o] of MOVERS){if(/^G_/.test(o.name)||o.material?.name==='glass')o.userData.nobox=false;parts.add(n,o)}
+  {// the lay-by for the golf cart
+   bay=bayGeo(S,BAY);const lx=[1.1,.32],put=(g,m,at)=>{const o=new THREE.Mesh(g,makeMat(m,'vout',{vl:1,k:'bay'}));o.userData={z:'out',at,lx};V4O.push(o);inner.push(o);scene.add(o)};put(bay.deck.geo(lx),'jetty','jet');put(bay.edge.geo(lx),'jettyedge','jet');
+   const pg=new THREE.CylinderGeometry(1,1,1,18,1,true),P_=[],N_=[],U_=[],I_=[];const D_=[],E_=[];for(const [x,y,r] of bay.posts){const k=P_.length/3,a=pg.attributes;for(let i=0;i<a.position.count;i++){const h=a.position.getY(i)+.5,nx=a.normal.getX(i),nz=a.normal.getZ(i);P_.push(x*S+a.position.getX(i)*r*S,-.2-(1-h)*2.25,-y*S+a.position.getZ(i)*r*S);N_.push(nx,0,nz);U_.push(a.uv.getX(i)*.6,(1-h)*1.6);const s=Math.max(0,nx*SUNS[0].x+nz*SUNS[0].z)>0?.75:0,o=.55+.45*(1-h);D_.push(Math.sqrt(.42*o/1.1),Math.sqrt(.46*o/1.1),Math.sqrt(.50*o/1.1),s*(1-h));E_.push(Math.sqrt(.10*o/.32),Math.sqrt(.105*o/.32),Math.sqrt(.135*o/.32),0)}for(let i=0;i<pg.index.count;i++)I_.push(k+pg.index.getX(i))}
+   const g=new THREE.BufferGeometry(),f=(a,c)=>new THREE.Float32BufferAttribute(a,c);g.setAttribute('position',f(P_,3));g.setAttribute('normal',f(N_,3));g.setAttribute('uv',f(U_,2));g.setIndex(I_);g.userData.L=[f(D_,4),f(E_,4)];put(g,'pile','jet')}
+  tv=tvMesh&&makeTV({mesh:tvMesh,u:tvMesh.material.uniforms,files:ALL,bytes,ver:VER,web:!!window.FILES,Sound,S});UI.films=tv?.FILMS;
+  UI.marks(parts.T);await buildV4(0);await buildV4(2);for(const [n,o] of MOVERS){if(/^G_/.test(o.name)||o.material?.name==='glass')o.userData.nobox=false;parts.add(n,o)}
   {// the soft shadow that the sign board throws on the wall behind it
    const g=new THREE.PlaneGeometry(1,1),q=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:{uD:signD},vertexShader:'varying vec2 p;void main(){p=vec2(2.3+position.x*2.3,.95+position.y*1.5);gl_Position=projectionMatrix*viewMatrix*vec4(p.x*1.33,p.y*1.33,1.8128,1.);}',
      fragmentShader:'varying vec2 p;uniform float uD;float sd(vec2 q){vec2 d=abs(q-vec2(2.3,.95))-vec2(.875,.445);return length(max(d,0.))+min(max(d.x,d.y),0.);}void main(){float k=(1.-uD*.40*smoothstep(.014,-.010,sd(p-vec2(-.016,-.040))))*(1.-.26*exp(-max(sd(p),0.)/.050));gl_FragColor=vec4(vec3(k),1.);}',transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.ZeroFactor,blendDst:THREE.SrcColorFactor,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8}));q.frustumCulled=false;q.renderOrder=5;q.userData.nomask=true;scene.add(q)}
   water=makeWater({scene,S,V,pick,G,PROBE,Sound,low:isTouch||WEAK});
   if(VIEW.hm){UI.progress(done/total,'Laying out the petals');await buildHM();tick()}
   UI.progress(done/total,'Laying the thatch');await pause_();
-  sky=buildSky();sea=buildSea();life=makeSea({scene,renderer,S,SEA,G,TEX,unpack,LIFEH,bytes,yc,low:isTouch,WEAK,seaMesh:sea});life.stairs(V4O.filter(o=>o.userData.v4==='sea'));
+  sky=buildSky();sea=buildSea();life=makeSea({scene,renderer,S,SEA,G,TEX,unpack,LIFEH,LIFE6H,bytes,yc,low:isTouch,WEAK,seaMesh:sea,more:bay.posts});life.stairs(V4O.filter(o=>o.userData.v4==='sea'));
   const tm=new THREE.ShaderMaterial({uniforms:{...pick(),uMap:{value:TEX.thatchcard_a},uCard:{value:1},uRep:{value:new THREE.Vector2(1,1)}},defines:{USE_COLOR:''},vertexShader:VERT.replace('attribute vec3 color;',''),fragmentShader:THATCH_F,side:THREE.DoubleSide});tm.vertexColors=true;tm.alphaToCoverage=true;
   const th=new THREE.Mesh(thatchGeo(S,isTouch?{step:.26,seg:1.6,fr:3}:{}),tm);th.renderOrder=2;scene.add(th);
   // the windows of the villas next door: dark glass that mirrors sky and sea, a curtain behind it, and lamp light after sunset
@@ -230,10 +250,10 @@ let PRO=.80,cubes=[];
 function probes(){const old=cubes;cubes=[]; // what each room reflects
   const vis=[];scene.traverse(o=>{if(o.isMesh&&(mirrors.includes(o)||o===flames||o.userData.nomask||glassMats.includes(o.material))&&o.visible){o.visible=false;vis.push(o)}});
   G.uLin.value=1;G.uUWK.value=0;G.uOut.value=G.uIn.value=1;const blank=new THREE.WebGLCubeRenderTarget(4);for(const p of Object.values(PROBE))p.env.value=blank.texture;
-  for(const pass of [0,1])for(const z of ['out','deck','bath','shw','bed','sea']){if(z==='sea'&&!pass)continue;const p=PROBE[z];G.uOut.value=z==='out'||z==='sea'||z==='deck'?1:PRO;
+  for(const pass of [0,1])for(const z of ['out','deck','bath','shw','wc','bed','sea']){if(z==='sea'&&!pass)continue;const p=PROBE[z];G.uOut.value=z==='out'||z==='sea'||z==='deck'?1:PRO;
     const rt=new THREE.WebGLCubeRenderTarget(256,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});cubes.push(rt);
     const c=new THREE.CubeCamera(.05,1500,rt);c.position.copy(p.pos);c.updateMatrixWorld(true);c.update(renderer,scene);p.next=rt.texture;if(pass||z)p.env.value=rt.texture}
-  G.uLin.value=0;vis.forEach(o=>o.visible=true);cubes.slice(0,5).forEach(r=>r.dispose());cubes=cubes.slice(5);blank.dispose();old.forEach(r=>r.dispose())}
+  G.uLin.value=0;vis.forEach(o=>o.visible=true);cubes.slice(0,6).forEach(r=>r.dispose());cubes=cubes.slice(6);blank.dispose();old.forEach(r=>r.dispose())}
 
 /* packed meshes: positions, normals, maps, colours and two sets of light per point */
 const dec=(u,t,n,s,[o,l],m,f)=>{const b=new Uint8Array(n*s);MeshoptDecoder.decodeGltfBuffer(b,n,s,u.subarray(o,o+l),m,f);return new t(b.buffer)};
@@ -243,12 +263,12 @@ function unpack(u,g){const G_=new THREE.BufferGeometry(),n=g.nv,q=dec(u,Uint16Ar
   if(g.col)G_.setAttribute('aC',new THREE.BufferAttribute(dec(u,Uint8Array,n,4,g.col,'ATTRIBUTES'),4,true));if(g.jnt)G_.setAttribute('aJ',new THREE.BufferAttribute(dec(u,Uint8Array,n,4,g.jnt,'ATTRIBUTES'),4));if(g.wgt)G_.setAttribute('aW',new THREE.BufferAttribute(dec(u,Uint8Array,n,4,g.wgt,'ATTRIBUTES'),4,true));
   G_.setIndex(new THREE.BufferAttribute(n>65535?dec(u,Uint32Array,g.ni,4,g.idx,'TRIANGLES'):dec(u,Uint16Array,g.ni,2,g.idx,'TRIANGLES'),1));const set=q=>q.map(k=>new THREE.BufferAttribute(dec(u,Uint8Array,n,4,g[k],'ATTRIBUTES'),4,true));if(g.ld)G_.userData.L=set(['ld','ls']);if(g.ld2)G_.userData.L2=set(['ld2','ls2']);return G_}
 const V4O=[];
-async function buildV4(b){ // taps, shower, sign, sea stairs (b=0) and everything inside drawers and cupboards (b=1)
-  const u=await bytes(b?'v4b.bin':'v4a.bin');await MeshoptDecoder.ready;const SH=['shower','shk'];
-  for(const g of V4H.groups){if(g.b!==b)continue;const geo=unpack(u,g),z=ZONE[g.z],pr=SH.includes(g.n)?'shw':undefined;const m=makeMat(g.m,g.z,{vl:1,k:'v'+g.n,probe:pr});const o=new THREE.Mesh(geo,m);o.userData={z:z==='out'?'out':z,at:{vbed:'furn',vbath:'bath',vout:'ext'}[g.z],v4:g.n,lx:g.lx};if(geo.userData.L2){const G2=geo.userData,mix=G2.L.map(a=>a.clone());G2.M=mix;o.userData.relight=t=>mix.forEach((m,q)=>{const a=G2.L[q].array,b=G2.L2[q].array,c=m.array;for(let i=0;i<c.length;i++)c[i]=a[i]+(b[i]-a[i])*t;m.needsUpdate=true})}
+async function buildV4(b){ // taps, shower, sign, sea stairs (b=0), everything inside drawers and cupboards (b=1), the ceramic toilet, the shower button and the speaker (b=2)
+  const u=await bytes(['v4a.bin','v4b.bin','v6a.bin'][b]);await MeshoptDecoder.ready;const SH=['shower','shk'];
+  for(const g of (b===2?V6H:V4H).groups){if(g.b!==b)continue;const geo=unpack(u,g),z=ZONE[g.z],pr=SH.includes(g.n)?'shw':g.n==='wc6'||g.n==='wclamp'?'wc':undefined;const m=makeMat(g.m,g.z,{vl:1,k:'v'+g.n,probe:pr});const o=new THREE.Mesh(geo,m);o.userData={z:z==='out'?'out':z,at:{vbed:'furn',vbath:'bath',vout:'ext'}[g.z],v4:g.n,lx:g.lx};if(geo.userData.L2){const G2=geo.userData,mix=G2.L.map(a=>a.clone());G2.M=mix;o.userData.relight=t=>mix.forEach((m,q)=>{const a=G2.L[q].array,b=G2.L2[q].array,c=m.array;for(let i=0;i<c.length;i++)c[i]=a[i]+(b[i]-a[i])*t;m.needsUpdate=true})}
     V4O.push(o);scene.add(o);if(g.n!=='sea')inner.push(o);else o.userData.at='extf';
-    if(['taps','shower','cabF','cabL','cabW','cabfr','sea','sign','bar5','snork'].includes(g.n)){(parts.P[g.n]||=parts.part(g.n)).o.push(o);o.matrixAutoUpdate=false}else parts.add(g.n,o)}
-  if(b){parts.loaded=true}else for(const n of ['sea'])life&&life.stairs(V4O.filter(o=>o.userData.v4===n))}
+    if(['taps','shower','cabF','cabL','cabW','cabfr','sea','sign','bar5','snork','wc6','shbtn','stereo','wclamp'].includes(g.n)){(parts.P[g.n]||=parts.part(g.n)).o.push(o);o.matrixAutoUpdate=false}else parts.add(g.n,o)}
+  if(b===2)return;if(b){parts.loaded=true}else for(const n of ['sea'])life&&life.stairs(V4O.filter(o=>o.userData.v4===n))}
 
 /* ---------- sunset and honeymoon : loaded when first asked for ---------- */
 let hmRoot=null,flames=null,HB=[];
@@ -277,12 +297,12 @@ function applyView(){
   if(!TEST)try{const w=[q&&'sunset',h&&'honeymoon'].filter(Boolean).join(',');history.replaceState(null,'',location.pathname+(w?'?view='+w:'')+location.hash)}catch{}}
 async function needSet(k){if(have[k])return;const l=ALL.filter(f=>LAZY[k].test(f));let n=0;UI.busy(0);await loadTextures(l.filter(f=>!f.endsWith('.bin')),()=>UI.busy(++n/l.length));if(k==='hm')await buildHM();have[k]=true}
 /* people, fish, sounds and what lies in the drawers arrive once the villa is open, so the first picture is not held up */
-function setLoads(){Sound.init(bytes);parts.refresh();for(const n of ['cabF','cabL','cabW'])parts.vis(n,false)}
+function setLoads(){Sound.init(bytes);music=makeMusic({bytes,at:V(1.43,4.27,.35),low:isTouch});parts.refresh();for(const n of ['cabF','cabL','cabW'])parts.vis(n,false)}
 async function later(){const get=async(k,f)=>{try{const l=ALL.filter(x=>LAZY[k].test(x)&&!/\.(bin|mp3)$/.test(x));if(l.length)await loadTextures(l,()=>{});await f();have[k]=true}catch(e){console.error(k,e)}};
-  await get('btl',async()=>{btl=await makeButler({scene,renderer,S,V,G,TEX,bytes,unpack,pick,camera,low:isTouch||WEAK,PROBE,mask:(rt,cam)=>silhouettes(rt,cam,clearThings)});btl.sun(SUN);Voice.init(bytes);escort=makeEscort({btl,parts,V,S,VIEW,camera,UI,walls:floorAt,EYE,Sound,free,low:isTouch||WEAK});escort.tour.done=()=>exitTour(true);btl.place(.40,-2.95,0);btl.look(camera.position);await renderer.compileAsync(btl.root,camera,scene);window.__btl=true;whenHere?.()});
+  await get('btl',async()=>{btl=await makeButler({scene,renderer,S,V,G,TEX,bytes,unpack,pick,camera,low:isTouch||WEAK,PROBE,mask:(rt,cam)=>silhouettes(rt,cam,clearThings)});btl.sun(SUN);Voice.init(bytes);escort=makeEscort({btl,parts,V,S,VIEW,camera,UI,walls:floorAt,EYE,Sound,free,low:isTouch||WEAK,flash:()=>UI.flash(),cart:{where:()=>{const c=ppl?.mine;return c&&!ride?{x:c.p.x/S,y:-c.p.z/S}:null}}});escort.rate=rate;escort.tour.done=()=>exitTour(true);btl.place(.36,-2.98,0);btl.look(camera.position);await renderer.compileAsync(btl.root,camera,scene);window.__btl=true;whenHere?.()});
   await get('box',async()=>{await buildV4(1);for(const o of V4O)setLight(o,+VIEW.dusk);scene.updateMatrixWorld(true);await pause_()});
   await get('sea',async()=>{await life.load();await pause_()});
-  await get('ppl',async()=>{ppl=await makePeople({scene,renderer,life,S,V,SEA,G,TEX,bytes,unpack,yc,pick,Sound,low:isTouch||WEAK,camera});ppl.view(+VIEW.dusk);await pause_();await renderer.compileAsync(ppl.root,camera,scene);await renderer.compileAsync(life.U,camera)});
+  await get('ppl',async()=>{ppl=await makePeople({scene,renderer,life,S,V,SEA,G,TEX,bytes,unpack,yc,pick,Sound,low:isTouch||WEAK,camera});ppl.view(+VIEW.dusk);{const c=ppl.mine,t=parts.by.cart;t.m=c.m;t.box=new THREE.Box3(new THREE.Vector3(-.74,.10,-1.50),new THREE.Vector3(.74,1.98,1.50));t.at=c.mk=new THREE.Vector3()}await pause_();await renderer.compileAsync(ppl.root,camera,scene);await renderer.compileAsync(life.U,camera)});
   window.__later=true}
 let switching=false;
 async function setView(v){ // fade out, change the light, fade in
@@ -307,7 +327,7 @@ async function tune(rooms){
     let w=fit(13,1);w=w>=1&&isTouch?Math.max(1,Math.min(TOP,fit(9.5,1))):Math.min(1,w);if(isTouch)PS.walk.top=PS.walk.max=Math.max(1,w);
     PS.walk.s=Math.max(.5,w>.88&&w<1?1:w);PS.still.s=Math.max(PS.walk.s,Math.min(TOP,fit(isTouch?14:23,1)))}
   scale=ps.s;resize();window.__cost=window.__cost.map(a=>a.map(v=>+v.toFixed(1)))}
-const moving=()=>mode==='tour'?!tourPaused&&(escort.cam.v>.02||Math.abs(escort.cam.vy)>.05):mode==='walk'&&!!(glide||auto||key.f||key.b||key.l||key.r||joy.lengthSq()>.001||vel.lengthSq()>4e-4||Math.abs(yaw-vyaw)+Math.abs(pitch-vpitch)>.002);
+const moving=()=>seat||blend?!!blend:ride?Math.abs(ppl.mine.v)>.03||Math.abs(yaw-vyaw)+Math.abs(pitch-vpitch)>.002:mode==='tour'?!tourPaused&&(escort.cam.v>.02||Math.abs(escort.cam.vy)>.05):mode==='walk'&&!!(glide||auto||key.f||key.b||key.l||key.r||joy.lengthSq()>.001||vel.lengthSq()>4e-4||Math.abs(yaw-vyaw)+Math.abs(pitch-vpitch)>.002);
 let quiet=0,rest=2500,span=0,cnt=0,good=0,bad=0,lite=false,trial=null,tries=0;
 const size_=s=>{scale=ps.s=s;span=cnt=0;resize()};
 function govern(ms){ // called with every real frame time
@@ -344,9 +364,9 @@ const CB=COL.map(c=>c.map(v=>v/S)).map(c=>isBox(c,[-.07,.27,1.32,1.66])?[-.03,.2
 const clear=(L,x,y,r=R)=>{for(const c of L){const dx=x-Math.max(c[0],Math.min(x,c[1])),dy=y-Math.max(c[2],Math.min(y,c[3]));if(dx*dx+dy*dy<r*r)return false}return true};
 function free(x,y){
   let ok=false;for(const w of WALK)if(x>w[0]&&x<w[1]&&y>w[2]&&y<w[3]){ok=true;break}
-  if(!ok&&Math.abs(x)<30&&Math.abs(y-yc(x))<.70)ok=true;return ok&&clear(CB,x,y)&&clear(HB,x,y)&&clear(DB,x,y)}
+  if(!ok&&Math.abs(x)<30&&Math.abs(y-yc(x))<.70)ok=true;if(!ok&&x>BAY.x0+.12&&x<BAY.x1-.12&&y-yc(x)<-.5&&y-yc(x)>-1.80)ok=true;return ok&&clear(CB,x,y)&&clear(HB,x,y)&&clear(DB,x,y)}
 /* floor for the butler (and for the guest who follows him): no walls, no furniture, the side door counts as shut */
-const EXTRA=[[2.0,2.16,2.38,3.92],[1.94,2.02,1.72,2.42],[2.02,2.08,-1.26,.43],[.385,.46,-.31,.33]];
+const EXTRA=[[-.95,-.27,5.10,5.19],[.56,1.24,5.10,5.19],[2.0,2.16,2.38,3.92],[1.94,2.02,1.72,2.42],[2.02,2.08,-1.26,.43],[.385,.46,-.31,.33]];
 const floorAt=(x,y)=>{let ok=false;for(const w of WALK)if(x>w[0]&&x<w[1]&&y>w[2]&&y<w[3]){ok=true;break}if(!ok&&Math.abs(x)<30&&Math.abs(y-yc(x))<.70)ok=true;return ok&&clear(CB,x,y,.01)&&clear(EXTRA,x,y,.01)};
 /* the stairs into the lagoon and the water itself (plan units; heights in metres) */
 let lev='deck',eyeY=EYE,dive=false,dy_=-.9,kneeling=false,glide=null;const ST=[.92,4.16,6.645,7.175],inST=(x,y)=>x>ST[0]&&x<=ST[1]+.02&&y>ST[2]&&y<ST[3],stz=x=>-(ST[1]-x)*.85*S;
@@ -364,21 +384,35 @@ function level(){ // which of the three the visitor is on now
 const key={};let joy=new THREE.Vector2(),run=false;
 let mode='idle',tourPaused=false,started=false;
 const KM={KeyW:'f',ArrowUp:'f',KeyS:'b',ArrowDown:'b',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r'};
-addEventListener('keydown',e=>{if(KM[e.code]){key[KM[e.code]]=1;if(mode==='tour'&&started)exitTour();e.preventDefault()}if(e.shiftKey)run=true;if((e.code==='KeyE'||(e.code==='Enter'&&e.target===document.body))&&mode==='walk'&&!e.repeat){const lk=document.pointerLockElement===cv,ax=lk||!mp.on?0:mp.x,ay=lk||!mp.on?0:mp.y,h=parts?.pick(ax,ay),m=man(ax,ay);if(m&&(!h||m<h.d))escort.tap({x:pos.x,y:pos.y,yaw},lastZ,lev);else if(h)use(h.t)}if((e.code==='KeyC'||e.code==='KeyQ')&&lev==='sea'&&!e.repeat)setDive(!dive);if(e.code==='Space'&&mode==='walk'){if(dive)setDive(false);e.preventDefault()}if(e.code==='Space'&&mode==='tour'){pauseTour();e.preventDefault()}});
+addEventListener('keydown',e=>{if(seat){if(KM[e.code]||e.code==='Escape'){leaveTV();e.preventDefault()}return}if(e.shiftKey&&(e.code==='Period'||e.code==='Comma')&&mode!=='idle'){const i=RATES.indexOf(rate)+(e.code==='Period'?1:-1);if(RATES[i])setRate(RATES[i])}if(e.code==='KeyB'&&!e.repeat&&mode!=='idle')butler();if(ride&&!e.repeat){if(e.code==='KeyT')turnRound();if(e.code==='KeyE'||e.code==='Enter'&&e.target===document.body){getOut();return}if(e.code==='Space'){ride.auto=!ride.auto;UI.riding(ride.auto);e.preventDefault();return}}if(KM[e.code]){key[KM[e.code]]=1;if(mode==='tour'&&started)exitTour();e.preventDefault()}if(e.shiftKey)run=true;if((e.code==='KeyE'||(e.code==='Enter'&&e.target===document.body))&&mode==='walk'&&!e.repeat){const lk=document.pointerLockElement===cv,ax=lk||!mp.on?0:mp.x,ay=lk||!mp.on?0:mp.y,h=parts?.pick(ax,ay),m=man(ax,ay);if(m&&(!h||m<h.d))escort.tap({x:pos.x,y:pos.y,yaw},lastZ,lev);else if(h)use(h.t)}if((e.code==='KeyC'||e.code==='KeyQ')&&lev==='sea'&&!e.repeat)setDive(!dive);if(e.code==='Space'&&mode==='walk'){if(dive)setDive(false);e.preventDefault()}if(e.code==='Space'&&mode==='tour'){pauseTour();e.preventDefault()}});
 addEventListener('keyup',e=>{if(KM[e.code])key[KM[e.code]]=0;if(!e.shiftKey)run=false});addEventListener('blur',()=>{for(const k in key)key[k]=0});
 const cv=renderer.domElement;let drag=null,moved=0;const mp={x:0,y:0,on:false};
 cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};moved=0;cv.setPointerCapture?.(e.pointerId)});
-cv.addEventListener('pointermove',e=>{mp.x=e.clientX/innerWidth*2-1;mp.y=1-e.clientY/innerHeight*2;mp.on=e.pointerType==='mouse';if(document.pointerLockElement===cv){look(e.movementX,e.movementY,.0021);return}if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved+=Math.abs(dx)+Math.abs(dy);drag.x=e.clientX;drag.y=e.clientY;const k=isTouch?.0048:.0034;if(mode==='tour'){escort.look(dx*k,dy*k);return}look(-dx,-dy,k)});
+cv.addEventListener('pointermove',e=>{mp.x=e.clientX/innerWidth*2-1;mp.y=1-e.clientY/innerHeight*2;mp.on=e.pointerType==='mouse';if(seat)return;if(document.pointerLockElement===cv){look(e.movementX,e.movementY,.0021);return}if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved+=Math.abs(dx)+Math.abs(dy);drag.x=e.clientX;drag.y=e.clientY;const k=isTouch?.0048:.0034;if(mode==='tour'){escort.look(dx*k,dy*k);return}look(-dx,-dy,k)});
 const up=e=>{if(drag&&drag.id===e.pointerId)drag=null};
 /* a tap or click: first whatever is there to be used, otherwise lock the mouse for looking around */
-cv.addEventListener('click',e=>{if(moved>=6||mode==='idle')return;const lk=document.pointerLockElement===cv;const mx=lk?0:e.clientX/innerWidth*2-1,my=lk?0:1-e.clientY/innerHeight*2,h=parts?.pick(mx,my),m=man(mx,my);if(mode==='walk'&&m&&(!h||m<h.d)){escort.tap({x:pos.x,y:pos.y,yaw},lastZ,lev);return}if(h&&(mode==='walk'||mode==='tour'&&h.t.act==='link')){if(mode==='tour'&&!tourPaused)pauseTour();use(h.t);return}
+cv.addEventListener('click',e=>{if(moved>=6||mode==='idle')return;if(seat){mn.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);mr.setFromCamera(mn,camera);if(mr.ray.intersectsBox(tv.box))openChat();return}if(ride){if(!isTouch&&document.pointerLockElement!==cv)try{const p=cv.requestPointerLock();p?.catch?.(()=>{})}catch{}return}const lk=document.pointerLockElement===cv;const mx=lk?0:e.clientX/innerWidth*2-1,my=lk?0:1-e.clientY/innerHeight*2,h=parts?.pick(mx,my),m=man(mx,my);if(mode==='walk'&&m&&(!h||m<h.d)){escort.tap({x:pos.x,y:pos.y,yaw},lastZ,lev);return}if(h&&(mode==='walk'||mode==='tour'&&/^(link|tv|stereo|cart)$/.test(h.t.act||''))){use(h.t);return}
   if(!lk&&mode==='walk'&&!isTouch)try{const p=cv.requestPointerLock();p?.catch?.(()=>{})}catch{}});
-function use(t){if(kneeling&&t.act!=='glass')standUp();parts.act(t);UI.used?.();escort?.used(t.id,t.on)}
+function use(t){if(kneeling&&t.act!=='glass')standUp();if(mode==='tour'&&t.act==='link'&&!tourPaused)pauseTour();parts.act(t);UI.used?.();escort?.used(t.id,t.on)}
 /* is the pointer on the butler? distance, or nothing */
 const mr=new THREE.Raycaster(),mn=new THREE.Vector2(),mp3=new THREE.Vector3(),mq=new THREE.Vector3(),mo=new THREE.Vector3();
 function man(x,y){if(!btl||!escort?.fr.on||!btl.root.visible)return 0;mn.set(x,y);mr.setFromCamera(mn,camera);mp3.set(btl.w.x,.25,btl.w.z);mq.set(btl.w.x,1.72,btl.w.z);const d=mr.ray.distanceSqToSegment(mp3,mq,mo),l=mo.distanceTo(camera.position);return d<.055&&l<5.5?l:0}
 const WA='https://wa.me/918447084908';function openChat(){document.exitPointerLock?.();window.__wa=(window.__wa||0)+1;if(!TEST)window.open(WA,'_blank','noopener')}
 const ease=k=>k*k*(3-2*k);
+/* a soft change from one point of view to the next: sitting down, getting up */
+let blend=null,seat=false,ride=null,tvBack=false;const bQ=new THREE.Quaternion(),from_=dur=>{blend={t:0,dur,p:camera.position.clone(),q:camera.quaternion.clone(),f:camera.fov}};
+/* ---------- the television: a seat in front of it ---------- */
+function watchTV(){if(!tv||seat||ride)return;document.exitPointerLock?.();document.activeElement?.blur?.();if(kneeling)standUp();glide=auto=null;vel.set(0,0);tvBack=mode==='tour'&&!tourPaused;if(tvBack)pauseTour();from_(1.5);seat=true;tv.watch=true;music?.hush(true);UI.tv(true)}
+function leaveTV(now){if(!seat)return;if(!now)from_(1.2);seat=false;tv.watch=false;music?.hush(false);UI.tv(false);if(tvBack&&mode==='tour'&&tourPaused)pauseTour();tvBack=false}
+/* ---------- the golf cart: sit in, drive along the jetty, turn round, get out anywhere ---------- */
+function sitIn(){const c=ppl?.mine;if(!c||ride||seat||lev!=='deck')return;if(mode==='tour')exitTour();if(kneeling)standUp();document.activeElement?.blur?.();glide=auto=null;vel.set(0,0);from_(1.5);c.enter();ride={auto:false,out:false,tw:false,end:false};yaw=vyaw=wrap(c.yaw+Math.PI);pitch=vpitch=-.07;UI.end(false);UI.ride(true);Sound.play('drawer',true,.35);escort?.riding(true)}
+function getOut(){if(ride){ride.auto=false;ride.out=true;UI.riding(false)}}
+function outNow(){const c=ppl.mine,q=c.side();from_(1.2);c.leave();ride=null;pos.set(q[0],q[1]);eyeY=EYE;vel.set(0,0);UI.ride(false);escort?.riding(false)}
+function turnRound(){if(!ride||ride.tw||ride.out)return;ride.tw=true;UI.flash();setTimeout(()=>{if(!ride)return;yaw=wrap(yaw+ppl.mine.turn());vyaw=yaw;ride.tw=ride.end=false},260)}
+/* ---------- how fast the butler shows everything, and sending him away ---------- */
+const RATES=[1,1.25,1.5,1.75,2];let rate=1;
+function setRate(v){rate=v;if(escort)escort.rate=v;UI.rate(v)}
+function butler(){if(!escort||mode==='idle'||seat)return;const p={x:pos.x,y:pos.y,yaw};if(escort.gone){escort.recall(p,lev)}else{if(mode==='tour')exitTour();UI.end(false);escort.dismiss(p)}}
 function glideTo(o,dur=1.1){glide={x0:pos.x,y0:pos.y,a0:yaw,p0:pitch,e0:eyeY,t:0,dur,...o,da:Math.atan2(Math.sin(o.a-yaw),Math.cos(o.a-yaw))}}
 function kneel(t){if(kneeling){standUp();return}if(mode==='tour')exitTour();kneeling=true;parts.by.glass.on=true;const s=pos.y>4.05?1:-1;glideTo({x:.08,y:4.34,a:Math.PI,p:-1.12,e:.72})}
 function standUp(){if(!kneeling)return;kneeling=false;parts.by.glass.on=false;glideTo({x:pos.x,y:Math.max(pos.y,4.44),a:yaw,p:-.18,e:EYE},.8)}
@@ -387,10 +421,10 @@ function leaveSea(){UI.flash();setTimeout(()=>{lev='deck';dive=false;auto=null;p
 function setDive(v){if(lev!=='sea')return;dive=v;dy_=v?-.85:0;if(v&&pitch>-.1)pitch=-.12;UI.sea(true,dive);Sound.play('splash',true,.6)}
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',()=>drag=null);
 let zoom=0;cv.addEventListener('wheel',e=>{zoom=Math.max(0,Math.min(28,zoom-e.deltaY*.02));e.preventDefault()},{passive:false});
-function look(dx,dy,k){if(mode!=='walk'||glide)return;yaw-=dx*k*(1-zoom/45);pitch=Math.max(-1.35,Math.min(1.3,pitch-dy*k*(1-zoom/45)))}
+function look(dx,dy,k){if(mode!=='walk'||glide||seat)return;yaw-=dx*k*(1-zoom/45);pitch=Math.max(-1.35,Math.min(1.3,pitch-dy*k*(1-zoom/45)))}
 
 /* ---------- the visit with the butler ---------- */
-function dry(){lev='deck';dive=false;kneeling=false;glide=null;auto=null;eyeY=EYE;if(parts)parts.by.glass.on=false;UI.sea(false,false)}
+function dry(){if(seat)leaveTV(true);if(ride){ppl.mine.leave();ride=null;UI.ride(false);escort?.riding(false)}blend=null;UI.end(false);lev='deck';dive=false;kneeling=false;glide=null;auto=null;eyeY=EYE;if(parts)parts.by.glass.on=false;UI.sea(false,false)}
 let whenHere=null;
 function startTour(from=0){ // a guest in a hurry waits a moment for the butler
   const near=mode==='idle'&&!from?{x:pos.x,y:pos.y,yaw:vyaw,pitch:vpitch}:null;
@@ -398,7 +432,7 @@ function startTour(from=0){ // a guest in a hurry waits a moment for the butler
   dry();mode='tour';tourPaused=false;started=false;setTimeout(()=>started=true,400);UI.mode('tour');UI.paused(false);document.exitPointerLock?.();if(!near)UI.flash();escort.tour.start(Math.round(from*(escort.tour.n-1)),near)}
 function pauseTour(){if(mode!=='tour')return;tourPaused=!tourPaused;escort.tour.hold(tourPaused);UI.paused(tourPaused)}
 function nextStop(d){if(mode!=='tour')return;const n=escort.tour.no+d;if(n>=escort.tour.n){exitTour(true);return}if(tourPaused)pauseTour();UI.flash();setTimeout(()=>escort.tour.jump(Math.max(0,n)),240)}
-function exitTour(done){if(mode!=='tour')return;mode='walk';yaw=vyaw;pitch=vpitch;eyeY=EYE;vel.set(0,0);UI.mode('walk');UI.stop();escort?.alone(false);unstick()}
+function exitTour(done){if(mode!=='tour')return;if(seat)leaveTV(true);if(done===true)UI.end(true);mode='walk';yaw=vyaw;pitch=vpitch;eyeY=EYE;vel.set(0,0);UI.mode('walk');UI.stop();escort?.alone(false,{x:pos.x,y:pos.y});unstick()}
 /* a door that swings through the place where the guest stands pushes him gently aside */
 function aside(){for(let r=.03;r<.9;r+=.03)for(let i=0;i<16;i++){const a=i*.3927,x=pos.x+Math.cos(a)*r,y=pos.y+Math.sin(a)*r;if(free(x,y)){glideTo({x,y,a:yaw,p:pitch,e:EYE},.35);return}}}
 function unstick(){for(let k=0;k<60&&!free(pos.x,pos.y);k++){const a=k*2.4,r=.03*k/3;if(free(pos.x+Math.cos(a)*r,pos.y+Math.sin(a)*r)){pos.x+=Math.cos(a)*r;pos.y+=Math.sin(a)*r}}}
@@ -419,16 +453,23 @@ const HS=[['bed','The Bed','King bed on a floating timber plinth, dressed in sat
 ['deck','Dining for Two','Round teak table with woven chairs.',1.17,6.42,.62,0],
 ['sun','Sun Loungers','Two woven loungers inside a louvred privacy fence.',3.9,4.2,.38],
 ['jetty','Your Front Door','The villa door stands open. Come in.',.1,.1,1.1]];
+/* the animals by the other villas: a dot on the water for those on foot, a word at the right moment for those in the golf cart */
+const LS=lifeSpots(yc);for(const s of LS)HS.push(['jetty',s.n,s.t,s.p[0],s.p[1],-1.70]);
+function lookOut(){const c=ppl.mine;for(const s of LS){const d=Math.hypot(s.p[0]-c.p.x/S,s.p[1]+c.p.z/S);if(d>7)s.on=false;else if(d<4.6&&!s.on&&Math.abs(c.v)>.2){s.on=true;const x=s.p[0]*S-c.p.x,z=-s.p[1]*S-c.p.z,l=x*Math.cos(c.yaw)-z*Math.sin(c.yaw)>0;UI.note((l?'On your left: ':'On your right: ')+s.s,4200)}}}
 const HT={'The Bed':'bed','Honeymoon Turndown':'bed','The Petal Bath':'tub','Champagne at Sunset':'terrace','Day Bed & Swirl Panel':'daybed','Glass Floor':'glass','Writing Desk':'desk',Wardrobe:'robe',Minibar:'bar','Media Corner':'tv','Free-standing Tub':'tub','Twin Vanity':'basin','Rain Shower':'shower','Terrace Day Bed':'terrace','Dining for Two':'terrace','Sun Loungers':'deck','Your Front Door':'door'};      // what the butler says about it
 HS.forEach(h=>h.w=V(h[3],h[4],h[5]));UI.hotspots(HS,i=>{UI.info(HS[i]);escort?.ask(HT[HS[i][1]],true)});
-function drawHS(z){const v=new THREE.Vector3();const jet=pos.y<-.9;HS.forEach((h,i)=>{let on=mode==='walk'&&UI.hsOn&&(h[6]===undefined||h[6]===+VIEW.hm)&&(jet?h[0]==='jetty':(h[0]===z||(h[0]==='deck'&&z==='sun'&&pos.y>5)||(h[0]==='sun'&&z==='deck'&&pos.x>1.4)));
+function drawHS(z){const v=new THREE.Vector3();const jet=pos.y<-.9;HS.forEach((h,i)=>{let on=mode==='walk'&&!ride&&!seat&&UI.hsOn&&(h[6]===undefined||h[6]===+VIEW.hm)&&(jet?h[0]==='jetty':(h[0]===z||(h[0]==='deck'&&z==='sun'&&pos.y>5)||(h[0]==='sun'&&z==='deck'&&pos.x>1.4)));
   if(on){const d=h.w.distanceTo(camera.position);v.copy(h.w).project(camera);on=d<7.5&&d>.5&&v.z<1&&Math.abs(v.x)<.95&&Math.abs(v.y)<.92;if(on)UI.place(i,(v.x*.5+.5)*innerWidth,(-v.y*.5+.5)*innerHeight,Math.max(.75,1.15-d*.06))}UI.showHS(i,on)})}
 
 /* ---------- loop ---------- */
 let bob=0,stroke=0;
 function step(dt){
-  escort?.step(dt,mode,{x:pos.x,y:pos.y,yaw},lastZ,lev);
+  escort?.step(dt,mode,{x:pos.x,y:pos.y,yaw},lastZ,ride?'ride':lev);UI.man(!escort||mode==='idle'?'none':escort.gone?Math.abs(pos.x)>6?'none':'gone':ride||Math.abs(pos.x)>9?'none':'here');
   if(mode==='tour'){const c=escort.cam;pos.set(c.x,c.y);vyaw=c.yaw+c.oy;vpitch=Math.max(-1.3,Math.min(1.2,c.pitch+c.op))}
+  else if(ride){
+    const c=ppl.mine,cl=v=>Math.max(-1,Math.min(1,v));let f=cl((key.f||0)-(key.b||0)+joy.y);const s=cl((key.r||0)-(key.l||0)+joy.x);if(ride.auto){if(f<-.3){ride.auto=false;UI.riding(false)}else f=Math.max(f,.92)}if(ride.out||ride.tw)f=0;c.held=ride.out||ride.tw;c.man=btl&&escort&&!escort.gone?{x:btl.x,y:btl.y}:null;yaw=wrap(yaw+c.drive(dt,f,s,run));
+    const q=1-Math.exp(-dt*32);vyaw+=wrap(yaw-vyaw)*q;vpitch+=(pitch-vpitch)*q;pos.set(c.eye.x/S,-c.eye.z/S);eyeY=c.eye.y;
+    lookOut();if(c.why==='end'&&Math.abs(c.v)<.25){if(ride.auto)turnRound();else if(!ride.end){ride.end=true;UI.note('End of the ride. Turn round to drive back.',4200)}}if(ride.out&&Math.abs(c.v)<.06)outNow()}
   else if(mode==='walk'){
     let f=(key.f||0)-(key.b||0)+joy.y,s=(key.r||0)-(key.l||0)+joy.x;const l=Math.hypot(f,s);if(l>1){f/=l;s/=l}
     if(l>.05){auto=null;if(kneeling&&!glide)standUp()}
@@ -446,17 +487,21 @@ function step(dt){
 function apply(dt){
   const sp=mode==='walk'?vel.length():mode==='tour'?escort.cam.v*.62:0;bob+=dt*sp*5.6;
   if(mode==='tour')eyeY=escort.cam.eye;else if(mode!=='walk')eyeY=EYE;camera.position.copy(V(pos.x,pos.y,0));camera.position.y=eyeY+(lev==='sea'||kneeling?0:Math.sin(bob)*.011*Math.min(1,sp*1.6));
-  camera.rotation.set(vpitch,vyaw,lev==='sea'?.016*Math.sin(G.uTime.value*.8)+.010*Math.sin(G.uTime.value*1.7):0,'YXZ');const fov=(camera.aspect<1?74:64)-zoom;if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix()}
+  camera.rotation.set(vpitch,vyaw,lev==='sea'?.016*Math.sin(G.uTime.value*.8)+.010*Math.sin(G.uTime.value*1.7):0,'YXZ');let fov=(camera.aspect<1?74:64)-zoom;
+  if(seat){camera.position.copy(tv.eye);camera.quaternion.copy(tv.q);fov=tv.fov(camera.aspect)}else if(ride){const c=ppl.mine;camera.position.copy(c.eye);camera.rotation.set(vpitch+c.rp,vyaw,c.rr*.6,'YXZ')}
+  if(blend){blend.t=Math.min(1,blend.t+Math.min(dt,.05)/blend.dur);const e=ease(blend.t);bQ.copy(camera.quaternion);camera.position.lerpVectors(blend.p,camera.position,e);camera.quaternion.slerpQuaternions(blend.q,bQ,e);camera.fov=blend.f+(fov-blend.f)*e;camera.updateProjectionMatrix();if(blend.t>=1)blend=null}
+  else if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix()}
   const uw=lev==='sea'&&life&&camera.position.y<SEA+life.wave(camera.position.x,camera.position.z,G.uTime.value);if(life&&uw!==life.dive){life.setDive(!!uw);ev=EX[uw?'under':'swim'].ev;nb.show(true)}
   const z=uw?'under':lev==='sea'||(lev==='stairs'&&pos.x<2.6)?'swim':zoneAt(pos.x,pos.y),k=TEST?1:1-Math.exp(-dt*1.9);let E=EX[z];
   if(z==='deck'){const q=Math.max(0,Math.min(1,(pos.y-5.7)/1.1))*Math.max(0,Math.min(1,Math.cos(vyaw)*2)),s=EX.sun,m=(a,b)=>(a||1)**(1-q)*(b||1)**q;if(q>0)E={ev:m(E.ev,s.ev),out:m(E.out,s.out),in:m(E.in,s.in)}}      // at the rail, looking out, the eye gets used to the bright lagoon
   ev*=Math.pow(E.ev/ev,k);outK*=Math.pow(E.out/outK,k);G.uOut.value=outK;inK*=Math.pow((E.in||1)/inK,k);G.uIn.value=inK;
   mirrors[0].visible=z==='bath';mirrors[1].visible=z==='bed'||z==='deck';if(z!==lastZ){lastZ=z;const t=ORDER[z],sg=z==='jetty'||z==='porch'||z==='swim'||z==='under';for(const o of inner){o.renderOrder=t[o.userData.at];if(o.userData.v4==='sign')o.visible=sg}}camera.updateMatrixWorld();
   G.uCamOut.value=z==='bed'||z==='bath'?0:1;Sound.zone(z);Sound.loop('under',uw?1:0);drawHS(z);
-  if(parts){if(parts.step(dt,pos)||!DB.length){DB=parts.blocks();if(mode==='walk'&&lev==='deck'&&!glide&&!free(pos.x,pos.y)&&clear(CB,pos.x,pos.y))aside()}water.step(dt,pos,z==='bath'||(z==='sun'&&pos.y<3.2));marks(z)}if(ppl)ppl.step(dt,pos,z,mode);if(btl)btl.step(dt,+VIEW.dusk);return z}
+  {const o=n=>1-(parts?.P[n]?.t||0);music?.step(dt,z,o('mirr'),o('deckL'),o('entry'));if(z==='porch'||z==='bed'||mode==='tour'&&escort?.tour.no>0)music?.ahead();if(tv){let on=false;if(z==='bed'||z==='deck'){mv_.copy(tv.c).project(camera);on=mv_.z<1&&Math.abs(mv_.x)<1.25&&Math.abs(mv_.y)<1.3&&(z==='bed'||o('deckL')>.5)&&tv.c.distanceTo(camera.position)<9}tv.step(dt,on)}}
+  if(parts){if(parts.step(dt*(mode==='tour'?rate:1),pos)||!DB.length){DB=parts.blocks();if(mode==='walk'&&lev==='deck'&&!glide&&!ride&&!seat&&!free(pos.x,pos.y)&&clear(CB,pos.x,pos.y))aside()}water.step(dt,pos,z==='bath'||(z==='sun'&&pos.y<3.2));marks(z)}if(ppl)ppl.step(dt,pos,z,mode);if(btl)btl.step(dt*rate,+VIEW.dusk);if(ppl){const c=ppl.mine,k=c.p;c.mk.set(k.x+.30*Math.cos(c.yaw)+.02*Math.sin(c.yaw),1.06,k.z-.30*Math.sin(c.yaw)+.02*Math.cos(c.yaw))}return z}
 /* small round buttons on the things that can be used, and the words next to the pointer */
-const mv_=new THREE.Vector3();let mT=0,aim=null;
-function marks(z){const T=parts.T,show=mode==='walk'&&!glide;const L=[];for(let i=0;i<T.length;i++){const t=T[i];t.m=null;if(!show||!UI.hsOn&&!t.fixed||!parts.usable(t))continue;const c=parts.center(t),d=c.distanceTo(camera.position);if(d>t.reach+(isTouch?.3:.2)||d<.25)continue;mv_.copy(c).project(camera);if(mv_.z>1||Math.abs(mv_.x)>.94||Math.abs(mv_.y)>.86)continue;L.push([Math.hypot(mv_.x*camera.aspect,mv_.y)+d*.12,i,mv_.x,mv_.y,d])}
+const mv_=new THREE.Vector3();let mT=0,aim=null;const STOPS={tv:['tv','tvj','stereo'],bye:['sign','cart']};      // what can be tapped while the butler talks about it
+function marks(z){const T=parts.T,only=mode==='tour'&&!seat&&escort?.cam.v<.06?STOPS[escort.tour.id]:null,show=mode==='walk'&&!glide&&!ride&&!seat&&!blend||!!only;const L=[];for(let i=0;i<T.length;i++){const t=T[i];if(!show||only&&!only.includes(t.id)||!UI.hsOn&&!t.fixed||!parts.usable(t))continue;const c=parts.center(t),d=c.distanceTo(camera.position);if(d>t.reach+(isTouch?.3:.2)||d<.25)continue;mv_.copy(c).project(camera);if(mv_.z>1||Math.abs(mv_.x)>.94||Math.abs(mv_.y)>.86)continue;L.push([Math.hypot(mv_.x*camera.aspect,mv_.y)+d*.12,i,mv_.x,mv_.y,d])}
   // where two buttons would lie on top of each other, only the nearer (or the open) one is shown
   for(let i=L.length-1;i>=0;i--){const q=L[i],o=T[q[1]].on;if(L.some(r=>r!==q&&Math.hypot((r[2]-q[2])*innerWidth/2,(r[3]-q[3])*innerHeight/2)<40&&(T[r[1]].on&&!o||(T[r[1]].on===o&&(r[4]<q[4]||(r[4]===q[4]&&r[1]<q[1]))))))L.splice(i,1)}
   L.sort((a,b)=>a[0]-b[0]);const n=isTouch?5:4,keep=L.slice(0,n);T.forEach((t,i)=>{const k=keep.find(q=>q[1]===i);UI.mark(i,k?[(k[2]*.5+.5)*innerWidth,(.5-k[3]*.5)*innerHeight,Math.max(.78,1.1-k[4]*.05)]:null,parts.words(t))});
@@ -468,11 +513,11 @@ let last=0,sdt=.0167;
 function loop(now){requestAnimationFrame(loop);const ms=last?now-last:16.7;last=now;govern(ms);const raw=Math.min(.1,ms/1000);sdt+=(raw-sdt)*.35;const dt=raw>.05?raw:sdt;G.uTime.value+=dt;fdt=dt;step(dt);apply(dt);render()}
 
 /* ---------- ui wiring ---------- */
-UI.wire({tour:()=>{Sound.start();startTour(0)},walk:()=>{document.activeElement?.blur?.();dry();mode='walk';yaw=vyaw;pitch=vpitch;vel.set(0,0);glideTo({x:.06,y:-4.3,a:0,p:-.03,e:EYE},2.0);UI.mode('walk');Sound.start();if(escort)escort.alone(true,{x:pos.x,y:pos.y});else whenHere=()=>{whenHere=null;if(mode==='walk')escort.alone(true,{x:pos.x,y:pos.y})}},pause:pauseTour,exit:()=>exitTour(),next:()=>nextStop(1),back:()=>nextStop(-1),again:()=>nextStop(0),voice:()=>Voice.toggle(),
-  reset:()=>{if(mode==='tour'){startTour(0);return}dry();pos.set(.06,-4.3);yaw=vyaw=0;pitch=vpitch=-.03;zoom=0;vel.set(0,0);mode='walk';UI.mode('walk');escort?.alone(true,{x:pos.x,y:pos.y})},home:()=>{dry();escort?.leave();if(btl){btl.hide(false);btl.place(.40,-2.95,0);btl.look(camera.position)}mode='idle';UI.mode('idle');UI.stop();document.exitPointerLock?.()},
-  go:(x,y,a)=>{UI.flash();setTimeout(()=>{if(mode==='tour')exitTour();dry();pos.set(x,y);yaw=vyaw=a;pitch=vpitch=-.05;vel.set(0,0);mode='walk';UI.mode('walk');escort?.moved({x,y,yaw:a})},260)},sound:()=>Sound.toggle(),dusk:()=>setView({...VIEW,dusk:!VIEW.dusk}),light:d=>setView({...VIEW,dusk:d}),hm:()=>setView({...VIEW,hm:!VIEW.hm}),full:()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{})},joy:(x,y)=>joy.set(x,y),touch:isTouch});
+UI.wire({tour:()=>{Sound.start();startTour(0)},walk:()=>{document.activeElement?.blur?.();dry();mode='walk';yaw=vyaw;pitch=vpitch;vel.set(0,0);glideTo({x:.06,y:-4.3,a:0,p:-.03,e:EYE},2.0);UI.mode('walk');Sound.start();if(escort)escort.alone(true,{x:pos.x,y:pos.y});else whenHere=()=>{whenHere=null;if(mode==='walk')escort.alone(true,{x:pos.x,y:pos.y})}},pause:pauseTour,exit:()=>exitTour(),next:()=>nextStop(1),back:()=>nextStop(-1),again:()=>nextStop(0),voice:()=>Voice.toggle(),rate:setRate,rates:RATES,butler,riding:{go:()=>{if(ride){ride.auto=!ride.auto;UI.riding(ride.auto)}},turn:turnRound,out:getOut},tv:{chat:openChat,next:()=>UI.film(tv.next()),stop:()=>leaveTV()},end:{chat:openChat,stay:()=>{UI.end(false);escort?.ask('stay',true)},go:()=>{UI.end(false);if(escort&&!escort.gone)butler()},again:()=>{UI.end(false);startTour(0)}},
+  reset:()=>{if(mode==='tour'){startTour(0);return}dry();pos.set(.06,-4.3);yaw=vyaw=0;pitch=vpitch=-.03;zoom=0;vel.set(0,0);mode='walk';UI.mode('walk');escort?.alone(true,{x:pos.x,y:pos.y})},home:()=>{if(mode==='tour')exitTour();dry();escort?.leave();if(btl){btl.hide(false);btl.place(.36,-2.98,0);btl.look(camera.position)}mode='idle';UI.mode('idle');UI.stop();document.exitPointerLock?.()},
+  go:(x,y,a)=>{UI.flash();setTimeout(()=>{if(mode==='tour')exitTour();dry();pos.set(x,y);yaw=vyaw=a;pitch=vpitch=-.05;vel.set(0,0);mode='walk';UI.mode('walk');escort?.moved({x,y,yaw:a})},260)},sound:()=>{const v=Sound.toggle();tv?.sound();return v},dusk:()=>setView({...VIEW,dusk:!VIEW.dusk}),light:d=>setView({...VIEW,dusk:d}),hm:()=>setView({...VIEW,hm:!VIEW.hm}),full:()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{})},joy:(x,y)=>joy.set(x,y),touch:isTouch});
 UI.actions({mark:i=>{document.activeElement?.blur?.();use(parts.T[i])},dive:()=>setDive(!dive),leave:leaveSea,hs:HS});
-window.__v={get btl(){return btl},get escort(){return escort},Voice,floorAt,CB,man,measure:p=>measure(renderer,scene,p,S,h=>{G.uLin.value=h?1:0;G.uUWK.value=0;if(h){G.uOut.value=G.uIn.value=1}ppl?.show(!h);btl?.hide(true);if(btl)btl.root.visible=false;for(const m of mirrors)m.visible=!h}),get parts(){return parts},get water(){return water},get life(){return life},get ppl(){return ppl},use,setDive,leaveSea,walkIn,Sound,V4O,inner,get lev(){return lev},set lev(v){lev=v},get eyeY(){return eyeY},set eyeY(v){eyeY=v},get dy(){return dy_},set dy(v){dy_=v},get dive(){return dive},set dive(v){dive=v},vel,render,set yaw(v){yaw=vyaw=v},set pitch(v){pitch=vpitch=v},set PRO(v){PRO=v;probes()},VIEW,setView,applyView,LITS,EXS,EMIT,get hm(){return hmRoot},get flames(){return flames},resize,govern,PS,frameCost,moving,get scale(){return scale},get lite(){return lite},PROBE,scene,camera,renderer,V,free,zoneAt,EX,G,HS,get mode(){return mode},get pos(){return pos},get tourNo(){return escort?.tour.no},nextStop,key,
+window.__v={get music(){return music},get tv(){return tv},get ride(){return ride},get seat(){return seat},get blend(){return blend},set blend(v){blend=v},watchTV,leaveTV,sitIn,getOut,turnRound,setRate,butler,get rate(){return rate},UI,get btl(){return btl},get escort(){return escort},Voice,floorAt,CB,man,measure:p=>measure(renderer,scene,p,S,h=>{G.uLin.value=h?1:0;G.uUWK.value=0;if(h){G.uOut.value=G.uIn.value=1}ppl?.show(!h);btl?.hide(true);if(btl)btl.root.visible=false;for(const m of mirrors)m.visible=!h}),get parts(){return parts},get water(){return water},get life(){return life},get ppl(){return ppl},use,setDive,leaveSea,walkIn,Sound,V4O,inner,get lev(){return lev},set lev(v){lev=v},get eyeY(){return eyeY},set eyeY(v){eyeY=v},get dy(){return dy_},set dy(v){dy_=v},get dive(){return dive},set dive(v){dive=v},vel,render,set yaw(v){yaw=vyaw=v},set pitch(v){pitch=vpitch=v},set PRO(v){PRO=v;probes()},VIEW,setView,applyView,LITS,EXS,EMIT,get hm(){return hmRoot},get flames(){return flames},resize,govern,PS,frameCost,moving,get scale(){return scale},get lite(){return lite},PROBE,scene,camera,renderer,V,free,zoneAt,EX,G,HS,get mode(){return mode},get pos(){return pos},get tourNo(){return escort?.tour.no},nextStop,key,
   startTour,exitTour,pauseTour,step:(dt)=>{step(dt);apply(dt)},mats,
   shot(x,y,a,p,fov){mode='walk';kneeling=false;glide=null;if(lev!=='sea')eyeY=EYE;pos.set(x,y);yaw=vyaw=a;pitch=vpitch=p||0;vel.set(0,0);apply(.016);if(fov){camera.fov=fov;camera.updateProjectionMatrix()}render()},
   shotQ(x,y,a,p){mode='walk';kneeling=false;glide=null;if(lev!=='sea')eyeY=EYE;pos.set(x,y);yaw=vyaw=a;pitch=vpitch=p||0;vel.set(0,0);apply(.001)},

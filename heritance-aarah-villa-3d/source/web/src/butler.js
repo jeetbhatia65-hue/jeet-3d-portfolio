@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {COMMON} from './glsl.js';
 import {BTLH,LPR} from './data.js';
-import {clamp,wrap,sst,sample,mixq,contacts,twoBone,qmul,qrot,qarc,Body,Walker} from './gait.js';
+import {clamp,wrap,sst,sample,mixq,contacts,qmul,Body,Walker} from './gait.js';
+import {Arm,VM} from './arms.js';
 
 const NJ=52;
 const B_V=/* glsl */`attribute vec4 aN,aJ,aW;uniform vec4 uBn[156];varying vec3 vWP,vN,vNg;varying vec2 vUv,vK;
@@ -63,13 +64,7 @@ export async function makeButler({scene,renderer,S,V,G,TEX,bytes,unpack,pick,cam
   const face=GE.head[0].attributes.position,face0=face.array.slice(),touched=new Uint8Array(hg.nv);face.setUsage(THREE.DynamicDrawUsage);let faceOn=false;
   const CL={};for(const k in H.clips){const c=H.clips[k],b=new Uint8Array(c.n*NJ*8);MeshoptDecoder.decodeGltfBuffer(b,c.n*NJ,8,u.subarray(c.q[0],c.q[0]+c.q[1]),'ATTRIBUTES');const q=new Int16Array(b.buffer),Q=new Float32Array(q.length);for(let i=0;i<q.length;i++)Q[i]=q[i]/32767;const p=new Int16Array(u.slice(c.p[0],c.p[0]+c.p[1]).buffer),P=new Float32Array(c.n*3);for(let i=0;i<c.n;i++)for(let j=0;j<3;j++)P[i*3+j]=p[i*4+j]/8192;CL[k]={n:c.n,fps:c.fps,v:c.v,Q,P,len:c.n/c.fps,j:NJ}}
   const A=new Float32Array(NJ*4);for(let i=0;i<NJ;i++)A[i*4+3]=1;const rig={J:Float32Array.from(H.J),A,par:H.par.map((p,i)=>i===6||i===10?3:i===14||i===18?0:p),hip:H.hip},J=rig.J;contacts(CL.walk,rig);
-  /* how the hands lie in the rest pose */
-  const v3=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),jv=i=>v3(J[i*3],J[i*3+1],J[i*3+2]),HB=[[9,28,25,34,-1],[13,43,40,49,1]].map(([h,mid,ixf,pin,sx])=>{const f=jv(mid).sub(jv(h)).normalize(),a=jv(ixf).sub(jv(pin)).normalize(),n=f.clone().cross(a).normalize();if(n.x*sx<0)n.negate();const s=f.clone().cross(n);return new THREE.Matrix4().makeBasis(f,n,s).transpose()});
-  const hM=new THREE.Matrix4(),hQ=new THREE.Quaternion();
-  const handQ=(side,f,n,o)=>{const F=v3().copy(f).normalize(),N=v3().copy(n).addScaledVector(F,-n.dot(F)).normalize(),s=F.clone().cross(N);hM.makeBasis(F,N,s).multiply(HB[side]);hQ.setFromRotationMatrix(hM);o[0]=hQ.x;o[1]=hQ.y;o[2]=hQ.z;o[3]=hQ.w};
-  const ARM=[[6,7,8,9,...Array.from({length:15},(_,i)=>22+i)],[10,11,12,13,...Array.from({length:15},(_,i)=>37+i)]],MIR=Array.from({length:NJ},(_,i)=>i<6?i:i<10?i+4:i<14?i-4:i<18?i+4:i<22?i-4:i<37?i+15:i-15);
-  const still=(k,t)=>{const q=new Float32Array(NJ*4),p=new Float32Array(3);sample(CL[k],t,q,p);return q},mirror=q=>{const o=new Float32Array(NJ*4);for(let i=0;i<NJ;i++){const a=i*4,b=MIR[i]*4;o[a]=q[b];o[a+1]=-q[b+1];o[a+2]=-q[b+2];o[a+3]=q[b+3]}return o};
-  const SHOW_R=still('show',.35),GRIP_R=still('grip',.12),REST=still('idle',0),SHOW=[mirror(SHOW_R),SHOW_R],GRIP=[mirror(GRIP_R),GRIP_R];
+  const v3=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
   /* ----- drawing ----- */
   const root=new THREE.Group();root.matrixAutoUpdate=false;const uB={value:new Float32Array(NJ*12)},uSH={value:Array.from({length:9},()=>v3())},uFd={value:1},uKx={value:1},uBox={value:0},uSD={value:null},uSM={value:new THREE.Matrix4()},uEnv={value:null},uB0={value:v3()},uB1={value:v3()},uBP={value:v3()},uNy={value:1};
   const mat=(n,head)=>{const m=new THREE.ShaderMaterial({uniforms:{...pick(),uMap:{value:TEX[`ppl_btl_${n}_c`]},uNrm:{value:TEX[`ppl_btl_${n}_n`]},uBn:uB,uSH,uFd,uKx,uBox,uSD,uSM,uEnv,uB0,uB1,uBP,uNy,uHead:{value:head}},vertexShader:B_V,fragmentShader:B_F.replace('uniform float uKx','uniform float uHead,uKx'),side:THREE.DoubleSide});m.name='butler_'+n;return m};
@@ -82,8 +77,9 @@ export async function makeButler({scene,renderer,S,V,G,TEX,bytes,unpack,pick,cam
     const c=V(1.0,.6,.6),cam=new THREE.OrthographicCamera(-10.5,10.5,10.5,-10.5,1,62);cam.position.copy(c).addScaledVector(dir,34);cam.lookAt(c);cam.updateMatrixWorld(true);mask(rt,cam,hide);uSD.value=rt.depthTexture;uSM.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)}
   /* ----- state ----- */
   const w=new Walker(0,0,0,CL.walk,{hip:rig.hip,acc:1.0,dec:1.35,rate:2.5}),body=new Body(rig),q1=new Float32Array(NJ*4),q2=new Float32Array(NJ*4),p1=new Float32Array(3),p2=new Float32Array(3),q0=new Float32Array(4),qz=new Float32Array(4),qy=new Float32Array(4),lift=v3();
-  const L={a:{k:'idle',t:0},b:null,w:1,f:.6};const play=(k,t=0,f=.6)=>{L.b=L.a;L.a={k,t};L.w=0;L.f=f};
-  const arm=[0,1].map(()=>({w:0,to:0,mode:'show',t:v3(),fn:null,f:null,n:null,sp:2.6})),LK={y:0,p:0,vy:0,vp:0,w:0,ey:0,ep:0,t:v3(),on:false},BW={v:0,to:0},RC={v:0,s:1},ALEN=[6,10].map(i=>Math.hypot(J[i*3+6]-J[i*3+3],J[i*3+7]-J[i*3+4],J[i*3+8]-J[i*3+5])+Math.hypot(J[i*3+9]-J[i*3+6],J[i*3+10]-J[i*3+7],J[i*3+11]-J[i*3+8])+.082);
+  /* recorded motions, one laid over the other: whatever is still fading goes on underneath, so nothing ever jumps */
+  const L=[{k:'idle',t:0,x:1,T:1}],play=(k,t=0,T=.6)=>{L.push({k,t,x:0,T});if(L.length>6)L.splice(0,1)};
+  const arm=[0,1].map(i=>new Arm(body,J,i)),LK={y:0,p:0,vy:0,vp:0,w:0,ey:0,ep:0,t:v3(),on:false},BW={v:0,to:0},RC={v:0,s:1},TW={v:0,d:0},DP={v:0,to:0};
   const st={path:null,s:0,len:0,vmax:1.02,slip:null,face:null,arrived:true,talking:false,unit:0,hidden:false,vis:null,emo:.12,blink:2,bl:0,brow:0,fade:1};let time=0,fresh=true,zoneK='bed',seen=0;
   const setQ=(o,x,y,z,a)=>{const s=Math.sin(a/2);o[0]=x*s;o[1]=y*s;o[2]=z*s;o[3]=Math.cos(a/2)},pre=(q,j,k)=>{for(let i=0;i<4;i++)q0[i]=k[j*4+i];qmul(q,0,q0,0,k,j*4)};
   const slerpTo=(W,j,q,qi,k)=>{const o=j*4;let d=W[o]*q[qi]+W[o+1]*q[qi+1]+W[o+2]*q[qi+2]+W[o+3]*q[qi+3];const s=d<0?-k:k,r=1-k;let x=W[o]*r+q[qi]*s,y=W[o+1]*r+q[qi+1]*s,z=W[o+2]*r+q[qi+2]*s,v=W[o+3]*r+q[qi+3]*s;const l=1/Math.sqrt(x*x+y*y+z*z+v*v);W[o]=x*l;W[o+1]=y*l;W[o+2]=z*l;W[o+3]=v*l};
@@ -94,18 +90,33 @@ export async function makeButler({scene,renderer,S,V,G,TEX,bytes,unpack,pick,cam
   /* a short step back or aside, without turning round */
   function halt(){st.path=null;st.arrived=true}
   function shift(x,y){st.slip={x:x*S,z:-y*S,v:0}}
-  function place(x,y,yaw){st.slip=null;w.x=x*S;w.z=-y*S;w.yaw=yaw;w.on=false;w.v=0;w.s=0;w.w=0;st.path=null;st.arrived=true;st.face=null;fresh=true;arm.forEach(a=>{a.w=a.to=0});L.a={k:'idle',t:Math.random()*8};L.b=null;L.w=1}
+  function place(x,y,yaw){st.slip=null;w.x=x*S;w.z=-y*S;w.yaw=yaw;w.on=false;w.v=0;w.s=0;w.w=0;st.path=null;st.arrived=true;st.face=null;fresh=true;arm.forEach(a=>a.clear());BW.v=BW.to=0;DP.v=DP.to=0;TW.v=0;L.length=0;L.push({k:'idle',t:Math.random()*8,x:1,T:1});hush=9}
   function travel(dt){let vx=0,vz=0;if(st.path&&!st.arrived){let best=9e9,bs=st.s;for(let s=st.s;s<=Math.min(st.len,st.s+.6);s+=.04){at(s,tq);const d=Math.hypot(tq[0]-w.x,tq[1]-w.z);if(d<best){best=d;bs=s}}st.s=bs;const rem=st.len-st.s,la=Math.min(st.len,st.s+clamp(.30+.22*w.v,.3,.55));at(la,tq);let dx=tq[0]-w.x,dz=tq[1]-w.z;const d=Math.hypot(dx,dz)||1,sp=Math.min(st.vmax,Math.sqrt(2*.85*Math.max(rem-.02,0))+.05);
       if(rem<.09||(la===st.len&&d<.09)){st.arrived=true;st.path=null}else{vx=dx/d*sp;vz=dz/d*sp}}
     let f=st.face;if(f&&f.isVector3)f=Math.atan2(f.x-w.x,f.z-w.z);w.drive(dt,vx,vz,f,body.busy);
     if(st.slip){if(w.on||st.path)st.slip=null;else{const dx=st.slip.x-w.x,dz=st.slip.z-w.z,d=Math.hypot(dx,dz);st.slip.v=Math.min(st.slip.v+dt*1.1,.42,Math.sqrt(1.3*d)+.02);const k=Math.min(1,st.slip.v*dt/Math.max(d,1e-4));w.x+=dx*k;w.z+=dz*k;if(d<.012)st.slip=null}}}
   /* ----- talking hands ----- */
   const UNITS=[['talk',.2,6.9],['talk',7.0,12.2],['talk',12.3,20.0],['talk',20.1,25.0],['talk2',0,4.6],['talk2',4.7,9.4],['hands',.1,6.1],['hands',6.2,10.6],['hands',11.4,17.6]];let uend=0;
-  function gestures(dt){const busy=arm[0].to>0||arm[1].to>0||w.on||w.s>.05;if(st.talking&&!busy){if(L.a.k==='idle'||L.a.k==='nod'||L.a.t>uend){let i=Math.random()*UNITS.length|0;if(i===st.unit)i=(i+1)%UNITS.length;st.unit=i;const[k,a,b]=UNITS[i];play(k,a,.75);uend=b}}else if(L.a.k!=='idle'&&L.a.k!=='nod')play('idle',Math.random()*10,busy?.45:.9);
-    if(L.a.k==='nod'&&L.a.t>CL.nod.len-.5)play('idle',0,.5)}
+  let hush=9;function gestures(dt){const busy=arm[0].busy||arm[1].busy||w.on||w.s>.05,c=L.at(-1);hush=st.talking?0:hush+dt;      // between two sentences the hands do not drop at once
+    if(st.talking&&!busy){if(c.k==='idle'||c.k==='nod'||c.t>uend){let i=Math.random()*UNITS.length|0;if(i===st.unit)i=(i+1)%UNITS.length;st.unit=i;const[k,a,b]=UNITS[i];play(k,a,.80);uend=b}}else if(c.k!=='idle'&&c.k!=='nod'&&(busy||hush>.55||c.t>uend))play('idle',Math.random()*10,busy?.60:.95);
+    if(c.k==='nod'&&c.t>CL.nod.len-.5)play('idle',0,.5)}
   /* ----- one moment of the body ----- */
-  const T3=new Float32Array(3),dA=new Float32Array(3),dB=new Float32Array(3),PQ=new Float32Array(NJ*4),fv=v3(),nv=v3(),tv=v3();
-  function pose(dt){const c=L.a;c.t+=dt;if(L.b){L.b.t+=dt;L.w=Math.min(1,L.w+dt/L.f);if(L.w>=1)L.b=null}sample(CL[c.k],c.t,q1,p1);if(L.b){sample(CL[L.b.k],L.b.t,q2,p2);mixq(q1,q2,1-L.w*L.w*(3-2*L.w),p1,p2)}
+  const gA=VM.v3(),gB=VM.v3(),gC=VM.v3(),gD=VM.v3();
+  /* how far the thing in his hand is from the wrist: along the fingers, and out of the palm */
+  const GRIP={bar:[.080,.021],hook:[.124,.040],tip:[.168,.034],flat:[.105,.024]};
+  function goal(m,a){const g=m.g,P=body.P,U=a.u*3,sg=a.sg;
+    if(m.k==='heart'){VM.set(g.p,.185*(-sg),-.100,.178);VM.set(gA,.88*(-sg),.44,.10);VM.set(gB,0,-.05,-1);a.palm(gA,gB,g.q);g.a=0;g.f.set(a.FP.flat);return}
+    if(m.k==='show'){const t=m.t;a.loc(t.x-P[U],t.y-P[U+1],t.z-P[U+2],gA);const D=Math.max(VM.len(gA),.2);let az=Math.atan2(gA[0]*sg,gA[2]),el=Math.asin(clamp(gA[1]/D,-1,1));if(az<-2)az+=6.2832;
+      if(m.sweep)az-=m.sweep*(1-sst(.35,1.25,m.x));      // a hand that invites comes from the middle and opens outwards
+      az=az>.72?.72+.32*(1-Math.exp((.72-az)/.32)):az<-.28?-.28-.15*(1-Math.exp((az+.28)/.15)):az;el=clamp(el*.60-.27+(m.up||0),-.95,.20);
+      const far=clamp((D-.9)/1.6,0,1),R=Math.min(a.L*(.70+.15*far),Math.max(a.L*.60,D-.27)),ce=Math.cos(el),b=beat*.012;
+      VM.set(g.p,Math.sin(az)*ce*R*sg+.004*Math.sin(time*1.3+a.s),Math.sin(el)*R+.005*Math.sin(time*1.9)-b,Math.cos(az)*ce*R+.004*Math.cos(time*1.1));
+      VM.set(gB,gA[0]-g.p[0],gA[1]-g.p[1],gA[2]-g.p[2]);VM.nrm(gB);gB[1]=clamp(gB[1],-.62,.55);VM.nrm(gB);a.loc(0,1,0,gC);if(a.s)VM.cross(gC,gB,gD);else VM.cross(gB,gC,gD);VM.nrm(gD);const r=m.roll??.95,c=Math.cos(r),q=Math.sin(r);VM.set(gC,gD[0]*c+gC[0]*q,gD[1]*c+gC[1]*q,gD[2]*c+gC[2]*q);a.palm(gB,gC,g.q);g.a=.10*sg;g.f.set(a.FP.open);return}
+    // a hand on something: the place, where the fingers point, where the palm looks
+    if(m.fn)m.fn(m.t);const[R,O]=GRIP[m.grip],pre=1-sst(.50,.98,m.x);a.loc(m.f.x,m.f.y,m.f.z,gA);VM.nrm(gA);a.loc(m.n.x,m.n.y,m.n.z,gB);const d=VM.dot(gA,gB);for(let i=0;i<3;i++)gB[i]-=gA[i]*d;VM.nrm(gB);
+    a.loc(m.t.x-P[U],m.t.y-P[U+1],m.t.z-P[U+2],gC);for(let i=0;i<3;i++)g.p[i]=gC[i]-gA[i]*(R+.050*pre)-gB[i]*(O+.050*pre);a.need=VM.len(g.p)-a.L*.955;a.palm(gA,gB,g.q);g.a=m.a||0;g.f.set(a.FP[m.grip])}
+  let beat=0;const fv=v3();
+  function pose(dt){for(const c of L){c.t+=dt;c.x=Math.min(1,c.x+dt/c.T)}for(let i=L.length-1;i>0;i--)if(L[i].x>=1){L.splice(0,i);break}sample(CL[L[0].k],L[0].t,q1,p1);for(let i=1;i<L.length;i++){const c=L[i];sample(CL[c.k],c.t,q2,p2);mixq(q1,q2,c.x*c.x*(3-2*c.x),p1,p2)}
     const m=w.mix;if(m>.001){sample(CL.walk,w.t,q2,p2);mixq(q1,q2,m,p1,p2)}
     // where he looks: eyes first, then the head, a little of the chest
     let ty=0,tp=0;if(LK.on){const P=body.P,hx=P[15],hy=P[16]+.09,hz=P[17],dx=LK.t.x-hx,dy=LK.t.y-hy,dz=LK.t.z-hz;ty=wrap(Math.atan2(dx,dz)-w.yaw);tp=Math.atan2(dy,Math.hypot(dx,dz));if(Math.abs(ty)>2.2)ty=0}
@@ -113,29 +124,18 @@ export async function makeButler({scene,renderer,S,V,G,TEX,bytes,unpack,pick,cam
     const turnJ=(j,ay,ap,keep)=>{const o=j*4;setQ(qy,0,1,0,ay);setQ(qz,1,0,0,-ap);qmul(qy,0,qz,0,qy,0);for(let i=0;i<4;i++)q0[i]=q1[o+i];const s=q0[3]<0?-1:1;let x=q0[0]*s*keep,y=q0[1]*s*keep,z=q0[2]*s*keep,v=1-keep+q0[3]*s*keep;const l=1/Math.hypot(x,y,z,v);qz[0]=x*l;qz[1]=y*l;qz[2]=z*l;qz[3]=v*l;qmul(qy,0,qz,0,qy,0);slerpTo(q1,j,qy,0,LK.w)};
     setQ(qz,0,1,0,LK.y*.10*LK.w);for(let j=3;j<NJ;j++)if(j<14||j>21)pre(qz,j,q1);turnJ(4,LK.y*.40,LK.p*.35,.6);turnJ(5,LK.y*.90,LK.p*.85,.42);
     // something is a little out of reach: he leans over and turns that shoulder forward until the hand is there
-    {let far=-1,on=false;for(let s=0;s<2;s++){const a=arm[s],i=ARM[s][1]*3;if(a.mode!=='touch'||a.to<=0)continue;on=true;const d=Math.hypot(a.t.x-body.P[i],a.t.y-body.P[i+1],a.t.z-body.P[i+2])-ALEN[s];if(d>far){far=d;if(RC.v<.03)RC.s=s?1:-1}}
-      if(on&&!fresh&&!w.on){if(far>0)RC.v=Math.min(.46,RC.v+Math.min(far*5.5,1.1)*dt);else if(far<-.05)RC.v=Math.max(0,RC.v-.25*dt)}else RC.v*=Math.exp(-dt*4);if(fresh)RC.v=0}
-    BW.v+=(BW.to-BW.v)*(1-Math.exp(-dt*4.2));const lean=BW.v+RC.v;if(lean>.002)for(let j=1;j<NJ;j++){if(j>13&&j<22)continue;setQ(qz,1,0,0,lean*(j===1?.35:j===2?.72:j===5?1.12-.5*RC.v:1));pre(qz,j,q1)}
-    if(RC.v>.002){for(let j=2;j<NJ;j++){if(j===4||j===5||j>13&&j<22)continue;setQ(qz,0,1,0,RC.s*RC.v*(j===2?.45:.95));pre(qz,j,q1)}}
-    lift.set(w.x,0,w.z);body.fk(lift,w.yaw,q1,p1);const W=body.W,P=body.P,X=body.X;
-    for(let s=0;s<2;s++){const a=arm[s];a.w+=clamp(a.to-a.w,-dt*2.0,dt*a.sp*.72);if(a.w<.001)continue;const k=a.w*a.w*(3-2*a.w),I=ARM[s],ua=I[1],fa=I[2],ha=I[3],sy=Math.sin(w.yaw/2),cy=Math.cos(w.yaw/2);if(a.fn)a.fn(a.t);
-      const src=a.mode==='show'?SHOW[s]:GRIP[s];qy[0]=0;qy[1]=sy;qy[2]=0;qy[3]=cy;for(const j of I)qmul(qy,0,src,j*4,PQ,j*4);
-      // the arm of the example pose, hung on his own shoulder
-      const cl=I[0]*4,off=(j,p,o)=>{qrot(PQ,p*4,J[j*3]-J[p*3],J[j*3+1]-J[p*3+1],J[j*3+2]-J[p*3+2],o,0)};const S0=ua*3;
-      if(a.mode==='show'){off(fa,ua,dA);off(ha,fa,dB);dA[0]+=dB[0];dA[1]+=dB[1];dA[2]+=dB[2];let l=Math.hypot(dA[0],dA[1],dA[2]);for(let i=0;i<3;i++)dA[i]/=l;dB[0]=a.t.x-P[S0];dB[1]=a.t.y-P[S0+1];dB[2]=a.t.z-P[S0+2];l=Math.hypot(dB[0],dB[1],dB[2]);
-        for(let i=0;i<3;i++)dB[i]/=l;const cx=Math.cos(w.yaw)*dB[0]-Math.sin(w.yaw)*dB[2],sg=s?-1:1;if(cx*sg<-.35){const f=(-.35-cx*sg)*sg;dB[0]+=Math.cos(w.yaw)*f;dB[2]-=Math.sin(w.yaw)*f}dB[1]=clamp(dB[1],-.86,.62);l=Math.hypot(dB[0],dB[1],dB[2]);for(let i=0;i<3;i++)dB[i]/=l;qarc(dA,dB,qz);for(const j of I)pre(qz,j,PQ);for(const j of I)slerpTo(W,j,PQ,j*4,j===I[0]?k*.35:k)}
-      else{const yw=w.yaw,wd=(x,y,z,o)=>o.set(x*Math.cos(yw)+z*Math.sin(yw),y,z*Math.cos(yw)-x*Math.sin(yw));let R=.088;
-        if(a.mode==='heart'){const o=9;const b=BW.v;tv.set(.052,.052,.158);wd(tv.x,tv.y,tv.z,tv);a.t.set(P[o]+tv.x,P[o+1]+tv.y-.16*b,P[o+2]+tv.z);a.t.x+=Math.sin(yw)*.05*b;a.t.z+=Math.cos(yw)*.05*b;wd(s?.88:-.88,.44,.10,fv);wd(0,-.05,-1,nv)}else{if(a.f)fv.copy(a.f);else fv.set(a.t.x-P[S0],-.05,a.t.z-P[S0+2]).normalize();if(a.n)nv.copy(a.n);else nv.set(0,-1,0)}
-        handQ(s,fv,nv,qz);fv.normalize();T3[0]=a.t.x-fv.x*R-nv.x*.028;T3[1]=a.t.y-fv.y*R-nv.y*.028;T3[2]=a.t.z-fv.z*R-nv.z*.028;
-        const c1=W.slice(ua*4,ua*4+4),c2=W.slice(fa*4,fa*4+4);slerpTo(W,ua,PQ,ua*4,.45);slerpTo(W,fa,PQ,fa*4,.45);for(const j of[ua,fa,ha])body.one(j);T3p[0]=Math.cos(yw)*(s?-1:1);T3p[1]=0;T3p[2]=-Math.sin(yw)*(s?-1:1);twoBone(P,W,ua,fa,ha,T3,T3p);const g=[...W.slice(ua*4,ua*4+4)],e=[...W.slice(fa*4,fa*4+4)];for(let i=0;i<4;i++){W[ua*4+i]=c1[i];W[fa*4+i]=c2[i]}slerpTo(W,ua,g,0,k);slerpTo(W,fa,e,0,k);
-        // fingers keep their shape on the turned hand
-        q0[0]=-PQ[ha*4];q0[1]=-PQ[ha*4+1];q0[2]=-PQ[ha*4+2];q0[3]=PQ[ha*4+3];qmul(qz,0,q0,0,qy,0);const rs=a.mode==='heart'?REST:null;if(rs){qy[0]=0;qy[1]=sy;qy[2]=0;qy[3]=cy;for(const j of I)qmul(qy,0,rs,j*4,PQ,j*4);q0[0]=-PQ[ha*4];q0[1]=-PQ[ha*4+1];q0[2]=-PQ[ha*4+2];q0[3]=PQ[ha*4+3];qmul(qz,0,q0,0,qy,0)}
-        for(let i=4;i<I.length;i++){pre(qy,I[i],PQ);slerpTo(W,I[i],PQ,I[i]*4,k)}slerpTo(W,ha,qz,0,k)}
-      for(const j of I)body.one(j)}
+    {let far=-1,on=false,tw=0;for(let i=0;i<2;i++){const a=arm[i],m=a.top;if(!m||m.x<-.2)continue;if(m.k==='touch'){on=true;const d=a.need??-1;if(d>far){far=d;if(RC.v<.03)RC.s=i?1:-1}}else if(m.k==='show')tw=clamp(wrap(Math.atan2(m.t.x-w.x,m.t.z-w.z)-w.yaw)*.30,-.36,.36)}
+      if(on&&!fresh&&!w.on){if(far>0)RC.v=Math.min(.42,RC.v+Math.min(far*5.5,1.0)*dt);else if(far<-.05)RC.v=Math.max(0,RC.v-.25*dt)}else RC.v*=Math.exp(-dt*3.2);if(fresh)RC.v=0;
+      TW.d+=(clamp((tw-TW.v)*4.2,-.9,.9)-TW.d)*Math.min(1,dt*7);TW.v+=TW.d*dt}
+    BW.d=(BW.d||0)+(clamp((BW.to-BW.v)*4.4,-1.1,1.1)-(BW.d||0))*Math.min(1,dt*7);BW.v+=BW.d*dt;DP.d=(DP.d||0)+(clamp((DP.to-DP.v)*4.4,-.30,.30)-(DP.d||0))*Math.min(1,dt*7);DP.v+=DP.d*dt;
+    const lean=BW.v+RC.v;if(lean>.002)for(let j=1;j<NJ;j++){if(j>13&&j<22)continue;const hang=j>21||(j>6&&j<10)||(j>10&&j<14);setQ(qz,1,0,0,lean*(hang?.18:j===1?.35:j===2?.72:j===5?1.12-.5*RC.v:1));pre(qz,j,q1)}      // arms that do nothing hang straight down, also when he bends
+    const tn=RC.s*RC.v+TW.v;if(Math.abs(tn)>.002){for(let j=2;j<NJ;j++){if(j===5||j>13&&j<22)continue;setQ(qz,0,1,0,tn*(j===2?.45:j===4?.40:.95));pre(qz,j,q1)}}
+    // who bends down moves the hips back a little, or he would fall over
+    const hb=.16*Math.sin(Math.max(0,lean))*(1-w.mix);body.dip=DP.v*(1-w.mix);lift.set(w.x-Math.sin(w.yaw)*hb,-body.dip,w.z-Math.cos(w.yaw)*hb);body.fk(lift,w.yaw,q1,p1);
+    for(const a of arm){a.step(dt);a.apply(goal)}
     body.feet(dt,w.yaw,w.on?{c:CL.walk,t:w.t}:null,fresh);fresh=false;body.write(uB.value)}
-  const T3p=new Float32Array(3);
   /* ----- mouth, eyes, brows ----- */
-  const VIS=['SIL','PP','FF','TH','DD','KK','CH','SS','NN','RR','AA','E','I','O','U'],AMP={PP:1,FF:.95,TH:.8,DD:.62,KK:.6,CH:.9,SS:.75,NN:.62,RR:.75,AA:.64,E:.70,I:.72,O:.86,U:1};
+  const VIS=['SIL','PP','FF','TH','DD','KK','CH','SS','NN','RR','AA','E','I','O','U'],AMP={PP:1,FF:.95,TH:.8,DD:.62,KK:.6,CH:.9,SS:.75,NN:.62,RR:.75,AA:.47,E:.58,I:.66,O:.78,U:.95};
   function mimic(dt){const want={};if(st.vis)for(const [i,x] of st.vis)if(i){const n=VIS[i];want[n]=Math.max(want[n]||0,x*AMP[n])}
     st.blink-=dt;if(st.blink<0){st.blink=1.9+Math.random()*3.4;st.bl=1}if(st.bl>0){st.bl-=dt/.15;const q=1-Math.abs(st.bl*2-1);want.blink=clamp(q*1.35,0,1)}
     st.brow+=((st.talking?.22+.20*Math.sin(time*1.7)*Math.sin(time*.63):0)-st.brow)*Math.min(1,dt*3);want.browIn=st.brow*.6;want.browOut=st.brow*.7;want.smile=st.emo*(st.vis&&st.vis.length?.75:1);want.cheek=st.emo*.35;
@@ -149,18 +149,27 @@ export async function makeButler({scene,renderer,S,V,G,TEX,bytes,unpack,pick,cam
     const sy=G.uSun.value,day=sy.y>.2,P=body.P,U=sh.material.uniforms;uK.value=day?.84:.0;uC.value=.40+.32*(1-oz);const kx=day?-sy.x/sy.y:0,kz=day?-sy.z/sy.y:0;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;const s=U.uS.value,r=U.uQ.value;SEG.forEach(([a,b,r0,r1],i)=>{const A=a*3,B=b*3,ya=Math.max(P[A+1],0),yb=Math.max(P[B+1]+(i===7?.10:0),0),o=i*4;s[o]=P[A]+kx*ya;s[o+1]=P[A+2]+kz*ya;s[o+2]=P[B]+kx*yb;s[o+3]=P[B+2]+kz*yb;r[o]=r0;r[o+1]=r1;r[o+2]=.012+.028*ya;r[o+3]=.012+.028*yb;x0=Math.min(x0,s[o],s[o+2]);x1=Math.max(x1,s[o],s[o+2]);z0=Math.min(z0,s[o+1],s[o+3]);z1=Math.max(z1,s[o+1],s[o+3])});
     U.uF.value.set(P[48],P[50],P[60],P[62]);U.uG.value.set(P[51]+(P[51]-P[48])*.35,P[53]+(P[53]-P[50])*.35,P[63]+(P[63]-P[60])*.35,P[65]+(P[65]-P[62])*.35);const cx=(P[48]+P[60])/2,cz=(P[50]+P[62])/2;x0=Math.min(x0,cx-1.0);x1=Math.max(x1,cx+1.0);z0=Math.min(z0,cz-1.0);z1=Math.max(z1,cz+1.0);U.uBx.value.set((x0+x1)/2,(z0+z1)/2,(x1-x0)/2+.2,(z1-z0)/2+.2)}
   const fr=new THREE.Frustum(),fm=new THREE.Matrix4(),sp=new THREE.Sphere();
-  function step(dt,q=0){time+=dt;const d=Math.min(dt,.1);travel(d);gestures(d);if(st.hidden){root.visible=false;fresh=true;return}
+  function step(dt,q=0){time+=dt;const d=Math.min(dt,.1);travel(d);gestures(d);beat*=Math.exp(-d*5.5);if(st.hidden){root.visible=false;fresh=true;return}
     sp.center.set(w.x,.9,w.z);sp.radius=1.5;fm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);fr.setFromProjectionMatrix(fm);const D=Math.hypot(camera.position.x-w.x,camera.position.z-w.z);st.seen=D<1.6||fr.intersectsSphere(sp);st.d=D;
-    pose(d);const near=D<(low?3.2:6);mimic(d);M.head.geometry=GE.head[near?0:1];M.body.geometry=GE.body[near?0:1];light(d,q);const f=sst(.34,.62,D);uFd.value=f;root.visible=f>.02&&D<60;sh.visible=f>.5}
+    pose(d);const near=D<(low?3.2:6);mimic(d);M.head.geometry=GE.head[near?0:1];M.body.geometry=GE.body[near?0:1];light(d,q);const f=sst(.34,.62,D)*st.fade;uFd.value=f;root.visible=f>.02&&D<60;sh.visible=f>.5}
   const sv=v3();
   return{root,w,body,st,arm,LK,L,CL,step,go,place,sun,play,M,uFd,face:{SHP},rig,shift,halt,uSH,uKx,uNy,
-    get x(){return w.x/S},get y(){return-w.z/S},get yaw(){return w.yaw},get head(){return sv.set(body.P[15],body.P[16]+.08,body.P[17])},
+    /* how far he still has to turn */
+    off(){let f=st.face;if(f===null||f===undefined)return 0;if(f.isVector3)f=Math.atan2(f.x-w.x,f.z-w.z);return Math.abs(wrap(f-w.yaw))},get x(){return w.x/S},get y(){return-w.z/S},get yaw(){return w.yaw},get head(){return sv.set(body.P[15],body.P[16]+.08,body.P[17])},
     look(t){if(!t){LK.on=false;return}LK.on=true;LK.t.copy(t)},bow(a){BW.to=a},
-    /* show something with an open hand; the arm on that side is chosen by itself */
-    show(t,s){if(!t){for(const a of arm)if(a.mode==='show')a.to=0;return}const rel=Math.cos(w.yaw)*(t.x-w.x)-Math.sin(w.yaw)*(t.z-w.z),k=s??(rel>0?0:1);arm[1-k].to=arm[1-k].mode==='show'?0:arm[1-k].to;const a=arm[k];if(a.mode!=='show'&&a.w>.05){a.to=0}a.mode='show';a.fn=null;a.t.copy(t);a.to=1;a.sp=2.6;return k},
-    /* put a hand on something: place, direction of the fingers, direction of the palm. fn gives a moving place */
-    touch(t,s=1,o={}){const a=arm[s];if(!t){a.to=0;a.fn=null;return}a.mode=o.mode||'touch';if(typeof t==='function'){a.fn=t;t(a.t)}else{a.fn=null;a.t.copy(t)}a.f=o.f||null;a.n=o.n||null;a.to=1;a.sp=o.sp||3.0},
-    rest(){for(const a of arm){a.to=0;a.fn=null}},hide(v){st.hidden=v}}}
+    /* show something with an open hand. First he turns so that he has both in front of him, the guest and the thing; then the arm on that side comes up */
+    show(t,o={}){if(!t){for(const a of arm)if(a.kind==='show')a.put('free',{T:.95});return}if(typeof o==='number')o={side:o};
+      const td=Math.atan2(t.x-w.x,t.z-w.z);let fy=w.yaw;
+      if(o.turn!==false&&!w.on&&!st.path&&!st.slip){const e=st.eye;if(o.face!==undefined)fy=o.face;else if(e){const gd=Math.atan2(e.x-w.x,e.z-w.z),a=wrap(td-gd),m=Math.abs(a),rel=Math.abs(wrap(td-w.yaw)),rg=Math.abs(wrap(gd-w.yaw));fy=m<.87?gd+a*.36:m<1.95?gd+a*.52:td-Math.sign(a)*1.24;if(rel<.95&&rg<1.30)fy=w.yaw}else if(Math.abs(wrap(td-w.yaw))>1.1)fy=td-Math.sign(wrap(td-w.yaw))*.9;st.face=wrap(fy)}
+      const rel=wrap(td-fy),on=arm[0].kind==='show'?0:arm[1].kind==='show'?1:-1,k=o.side??(Math.abs(rel)<.22&&on>=0?on:Math.abs(rel)<.12?1:rel>0?0:1),A=arm[k],B=arm[1-k];if(B.kind==='show')B.put('free',{T:.95});
+      const tn=Math.abs(wrap(fy-w.yaw)),m=A.kind==='show'&&A.top;if(m&&m.t.distanceTo(t)<.02)return k;A.put('show',{T:o.T||(m?.72:.86),w:clamp((tn-.5)*.32,0,.42),t:v3().copy(t),sweep:o.sweep||0,up:o.up||0,roll:o.roll,arc:m?.05:.15,lim:.62});return k},
+    /* put a hand on something: place, direction of the fingers, direction of the palm, kind of grip. A function gives a place that moves */
+    touch(t,s=1,o={}){const a=arm[s];if(!t){const m=a.top;if(!m||m.k==='free'||m.k==='show')return;const p={T:o.T||.90,arc:.08};if(m.k==='touch'){const q=VM.v3(),r=VM.v3();a.loc(m.f.x,m.f.y,m.f.z,q);a.loc(m.n.x,m.n.y,m.n.z,r);p.off=[-.05*q[0]-.035*r[0],-.05*q[1]-.035*r[1],-.05*q[2]-.035*r[2]]}a.put('free',p);return}
+      if(o.mode==='heart'){a.put('heart',{T:.95,arc:.02,lim:1.0});return}const q={T:o.T||.80,grip:o.grip||'bar',f:o.f||fv.set(0,0,1).clone(),n:o.n||v3(0,-1,0),t:v3(),fn:null,lim:1.0,a:o.a||0,arc:.12};if(typeof t==='function'){q.fn=t;t(q.t)}else q.t.copy(t);a.need=-1;a.put('touch',q)},
+    /* how surely the hand is on the thing, 0 to 1, and how far it still is from it (metres) */
+    held(s){const m=arm[s].top;return m&&m.k==='touch'?clamp(m.x,0,1):0},gap(s){return arm[s].miss},
+    crouch(a){DP.to=a},beat(k=1){beat=Math.max(beat,k)},
+    rest(){for(const a of arm)a.put('free',{T:.95});DP.to=0},hide(v){st.hidden=v}}}
 
 /* only for the workshop (?test): measures the light at the places in the list, see lightprobes.py */
 export function measure(renderer,scene,pts,S,hide){const rt=new THREE.WebGLCubeRenderTarget(32,{type:THREE.FloatType,generateMipmaps:false}),cam=new THREE.CubeCamera(.05,1500,rt),out=[],buf=new Float32Array(32*32*4),DIR=[(a,b)=>[1,-b,-a],(a,b)=>[-1,-b,a],(a,b)=>[a,1,b],(a,b)=>[a,-1,-b],(a,b)=>[a,-b,1],(a,b)=>[-a,-b,-1]];hide(true);

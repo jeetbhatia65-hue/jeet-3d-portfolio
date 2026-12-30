@@ -36,21 +36,24 @@ export function makeParts({scene,S,V,move,camera,inner,Sound,UI,onWater,link,zon
   const fixed=(id,l,z,box,o)=>it(id,[],l,z,{box:new THREE.Box3().setFromPoints(box),fixed:true,...o});
   const tv=new THREE.Vector3();
   fixed('glass',['Look into the sea','Stand up'],['bed'],[V(-.36,3.86,-.02),V(.51,4.24,.03)],{ic:'eye',reach:3.6,act:'glass'});
-  fixed('tv',['Chat with J3D on WhatsApp'],['bed'],[V(1.14,4.06,.58),V(1.70,4.62,1.0)],{ic:'chat',reach:6.5,act:'link',at:V(1.645,4.075,.955)});
+  fixed('tv',['Watch TV'],['bed'],[V(1.14,4.06,.58),V(1.70,4.62,1.0)],{ic:'play',reach:6.5,act:'tv',at:V(1.42,4.32,.79)});
+  fixed('tvj',['Chat with J3D on WhatsApp'],['bed'],[V(1.63,4.05,.93),V(1.67,4.09,.97)],{ic:'chat',reach:6.5,act:'link',at:V(1.655,4.065,.975)});
+  fixed('stereo',['Next song'],['bed'],[V(1.24,4.10,.29),V(1.60,4.46,.445)],{ic:'note',reach:3.6,act:'stereo',at:V(1.40,4.24,.375)});
+  fixed('cart',['Sit in the golf cart'],['jetty','porch'],[V(2,-7,0),V(3,-6,1)],{ic:'cart',reach:4.2,act:'cart',at:V(2.6,-7,.8)});
   fixed('sign',['Chat with J3D on WhatsApp'],['jetty','porch'],[V(1.40,-1.60,.48),V(3.20,-1.36,1.56)],{ic:'chat',reach:11,act:'link',at:V(3.30,-1.42,.47)});
   fixed('sea',['Go down into the sea'],['sun','deck'],[V(3.70,6.58,-.55),V(4.18,7.22,.05)],{ic:'wave',reach:3.6,act:'sea',at:V(3.95,6.92,.02)});
   const by=Object.fromEntries(T.map(t=>[t.id,t]));let loaded=false;
   const shown=n=>P[n]&&P[n].o;const vis=(n,v)=>{for(const o of P[n]?.o||[])if(o.userData.v4)o.visible=v};
   function refresh(){for(const t of T)for(const n of t.show||[]){const any=T.some(q=>(q.show||[]).includes(n)&&q.p.some(k=>P[k]&&(P[k].t>.002||P[k].to>0)));vis(n,any)}}
   const local=new THREE.Matrix4(),ray=new THREE.Ray(),hit=new THREE.Vector3(),bx=new THREE.Box3();
-  const boxOf=t=>{if(t.fixed)return[[t.box,null]];return t.p.map(n=>{const p=P[n];if(!p||p.box.isEmpty())return null;bx.copy(p.box);if(t.grow){bx.min.x+=t.grow[0]*S;bx.min.y+=t.grow[1]*S;bx.min.z+=t.grow[2]*S;bx.max.x+=t.grow[3]*S;bx.max.y+=t.grow[4]*S;bx.max.z+=t.grow[5]*S}bx.expandByScalar(t.pad);return[bx.clone(),p.m]}).filter(Boolean)};
+  const boxOf=t=>{if(t.fixed)return[[t.box,t.m||null]];return t.p.map(n=>{const p=P[n];if(!p||p.box.isEmpty())return null;bx.copy(p.box);if(t.grow){bx.min.x+=t.grow[0]*S;bx.min.y+=t.grow[1]*S;bx.min.z+=t.grow[2]*S;bx.max.x+=t.grow[3]*S;bx.max.y+=t.grow[4]*S;bx.max.z+=t.grow[5]*S}bx.expandByScalar(t.pad);return[bx.clone(),p.m]}).filter(Boolean)};
   const usable=t=>t.z.includes(zoneNow())&&(t.fixed||loaded||!t.show)&&(!t.when||t.when());
   const rc=new THREE.Raycaster(),nd=new THREE.Vector2();
   function pick(x,y,solid=true){nd.set(x,y);rc.setFromCamera(nd,camera);let best=null,bd=1e9;
     for(const t of T){if(!usable(t))continue;for(const [b,m] of boxOf(t)){ray.copy(rc.ray);if(m)ray.applyMatrix4(local.copy(m).invert());if(!ray.intersectBox(b,hit))continue;const d=hit.distanceTo(ray.origin);if(d<Math.min(bd,t.reach+.6)){bd=d;best=t}}}
     if(best&&solid&&best.id!=='glass'){rc.far=bd-.10;rc.near=.05;const own=new Set(best.p.flatMap(n=>P[n].o));const h=rc.intersectObjects(inner.filter(o=>o.visible&&!own.has(o)&&!o.isInstancedMesh),false);rc.far=1e9;if(h.length&&bd-h[0].distance>.16)return null}
     return best&&{t:best,d:bd}}
-  const words=t=>t.l[t.on&&t.l[1]?1:0];
+  const words=t=>t.txt?t.txt():t.l[t.on&&t.l[1]?1:0];
   function act(t){
     if(t.act==='link'){link();return}
     if(t.act){actions[t.act]?.(t);return}

@@ -1,8 +1,9 @@
 /* the lagoon below the surface: fish, rays, baby reef sharks, coral under the glass floor, piles, and the view while swimming and diving */
 import * as THREE from 'three';
 import {MeshoptSimplifier} from 'meshoptimizer';
+import {makeLife6} from './life6.js';
 import {FISH_V,FISH_F,REEF_V,REEF_F,PILE_V,PILE_F,BED_V,BED_F,SUB_F,SHAFT_V,SHAFT_F,MOTE_V,MOTE_F} from './glsl.js';
-export function makeSea({scene,renderer,S,SEA,G,TEX,unpack,LIFEH,bytes,yc,low,WEAK,seaMesh}){
+export function makeSea({scene,renderer,S,SEA,G,TEX,unpack,LIFEH,LIFE6H,bytes,yc,low,WEAK,seaMesh,more=[]}){
   const U=new THREE.Scene();U.matrixWorldAutoUpdate=false;const mkRT=n=>{const r=new THREE.WebGLRenderTarget(64,64,{type:THREE.HalfFloatType,depthBuffer:true,samples:n});r.texture.generateMipmaps=false;return r},rts=[mkRT(2),null];let rt=rts[0],kept=false,late=0;G.uUW.value=rt.texture;      // two pictures of the under-water world: a softer one for the open lagoon, a sharp one for the glass floor
   /* height of the sand and of the water, as the shaders see them */
   const nd=G.uNoise.value.image.data,fb=(x,y)=>{x=(x-Math.floor(x))*256-.5;y=(y-Math.floor(y))*256-.5;const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,q=(a,b)=>nd[((b&255)*256+(a&255))*4]/255;const r=(q(i,j)*(1-u)+q(i+1,j)*u)*(1-v)+(q(i,j+1)*(1-u)+q(i+1,j+1)*u)*v;return .5+(r-.5)*.7},ss=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
@@ -44,19 +45,19 @@ export function makeSea({scene,renderer,S,SEA,G,TEX,unpack,LIFEH,bytes,yc,low,WE
   add('blue',n_(11),sch(loop(2.7,-12.0,2.2,1.2,SEA-.56,.26),{sx:.45,sy:.12,sz:.34,lg:.10,k:1.5}));add('conv',n_(13),sch(loop(-.9,-12.3,2.4,1.3,SEA-.62,.24),{sx:.50,sy:.12,sz:.40,lg:.07,dir:-1,k:1.55}));add('conv',n_(9),sch(loop(5.6,-12.2,1.8,1.2,SEA-.62,.23),{sx:.45,sy:.12,sz:.36,lg:.08,k:1.5}));add('moor',5,sch(loop(.6,-10.6,1.5,.9,SEA-.55,.17),{sx:.25,sy:.1,sz:.2,lg:.32,k:1.6}));add('moor',3,sch(loop(6.0,-9.4,1.4,1.5,SEA-.60,.17),{sx:.2,sy:.1,sz:.2,lg:.35,k:1.5}));
   add('parr',n_(5),sch(loop(-.2,-13.0,3.4,1.6,SEA-.66,.24),{sx:.5,sy:.14,sz:.4,lg:.38,k:1.6}));add('parr',n_(4),sch(loop(3.4,-13.4,3.6,1.7,SEA-.66,.26),{sx:.5,sy:.14,sz:.5,lg:.45,dir:-1,k:1.5}));add('need',n_(8),sch(loop(1.0,-12.2,5.0,2.0,SEA-.15,.48),{sx:.4,sy:.03,sz:.42,lg:.045,k:1.25}));
   add('eagle',3,i=>({...sch(loop(1.0,-14.4,6.6,3.3,SEA-.84,.60,.1,.05),{sx:0,sy:0,sz:0,k:1.3})(i),lag:i*2.1}));add('shark',3,i=>({...sch(loop(1.8,-12.8,5.2,2.5,SEA-.72,.42,-.1,.05),{sx:0,sy:0,sz:0,dir:-1,k:1.2})(i),lag:i*2.1}));add('ray',2,i=>({...sch(loop(2.6,-11.0,3.2,1.3,SEA-1.02,.24,0,.04),{sx:0,sy:0,sz:0,k:1.4})(i),lag:i*3}));
-  const kinds={};for(const a of A)(kinds[a.k]||=[]).push(a);
   const P=new THREE.MeshBasicMaterial();P.dispose();
   async function load(){
+    const u6=await bytes('life6.bin'),far6=[];n6=makeLife6({S,SEA,bed,U,mk,sh,G,TEX,unpack,LIFE6H,u:u6,low,rnd,add,sch,loop,hover,K,yc,reefAt:(x,z,a,s)=>far6.push([x,z,a,s])});const kinds={};for(const a of A)(kinds[a.k]||=[]).push(a);
     const u=await bytes('life.bin'),geo={};for(const g of LIFEH.groups)geo[g.n]=unpack(u,g);
     await MeshoptSimplifier.ready;const thin=(g,f,e)=>{const p=g.attributes.position,[o]=MeshoptSimplifier.simplify(Uint32Array.from(g.index.array),p.array,3,Math.floor(g.index.count*f/3)*3,e,[]);return new THREE.BufferAttribute(p.count>65535?o:Uint16Array.from(o),1)};
     for(const k in kinds){const L=kinds[k],b=geo[k],h=LIFEH.groups.find(x=>x.n===k);K[k]={L,s:[b.index,thin(b,.26,.03)].map(ix=>{const g=new THREE.InstancedBufferGeometry();for(const n of['position','normal','uv'])g.setAttribute(n,b.attributes[n]);g.setIndex(ix);const p=new THREE.InstancedBufferAttribute(new Float32Array(L.length*4),4),r=new THREE.InstancedBufferAttribute(new Float32Array(L.length*4),4);p.setUsage(THREE.DynamicDrawUsage);r.setUsage(THREE.DynamicDrawUsage);g.setAttribute('iP',p);g.setAttribute('iQ',r);g.instanceCount=0;return{p,r,g,n:0,m:mk(g,FISH_V,FISH_F,{uAt:{value:TEX.life_c},uSpc:{value:KIND[k][2]},uAn:{value:new THREE.Vector4(KIND[k][0],KIND[k][1],0,h.L)}})}})}}
     const rg=unpack(u,LIFEH.groups.find(g=>g.n==='reef'));const reef=mk(rg,REEF_V,REEF_F,{uRa:{value:TEX.life2_c},uNoise:G.uNoise});reef.matrix.makeScale(1.12,1.12,1.12).setPosition(g0[0],gb,g0[1]);reef.matrixWorld.copy(reef.matrix);reef.userData.far=g0;reefs.push(reef);
-    for(const [x,z,a,s] of [[-2.3,6.9,1.1,1.15],[5.9,-9.6,2.6,1.25],[-3.1,-11.4,4.1,1.1],[9.2,3.2,.4,1.2]]){const o=mk(rg,REEF_V,REEF_F,{uRa:{value:TEX.life2_c},uNoise:G.uNoise});o.matrix.makeRotationY(a).scale(new THREE.Vector3(s,s*.86,s)).setPosition(x,bed(x,z)-.05,z);o.matrixWorld.copy(o.matrix);o.userData.far=[x,z];reefs.push(o)}
+    for(const [x,z,a,s] of [[-2.3,6.9,1.1,1.15],[5.9,-9.6,2.6,1.25],[-3.1,-11.4,4.1,1.1],[9.2,3.2,.4,1.2],...far6]){const o=mk(rg,REEF_V,REEF_F,{uRa:{value:TEX.life2_c},uNoise:G.uNoise});o.matrix.makeRotationY(a).scale(new THREE.Vector3(s,s*.86,s)).setPosition(x,bed(x,z)-.05,z);o.matrixWorld.copy(o.matrix);o.userData.far=[x,z];reefs.push(o)}
     rlo=rg.clone();rlo.setIndex(thin(rg,.22,.02));rhi=rg;
     ready=true}
-  const reefs=[];let rlo=null,rhi=null;
+  const reefs=[];let rlo=null,rhi=null,n6=null;
   /* ----- piles and the lower stairs, in the water ----- */
-  const PL=[];{const a=(x,y,r)=>PL.push([x,y,r]);[[3.3,-.9],[1.5,-.9],[-1.4,-.8],[-1.4,2.2],[1,2.2],[3.3,1.9],[-1.4,5.4],[1,5.4],[3.3,4.3],[4.7,3],[4.7,5.6],[-1.4,6.9],[1.6,6.9],[4.7,7]].forEach(p=>a(...p,.0915));for(const y of[-2.4,-4.2])for(const x of[-.3,.42])a(x,y,.0735);
+  const PL=[];{const a=(x,y,r)=>PL.push([x,y,r]);[[3.3,-.9],[1.5,-.9],[-1.4,-.8],[-1.4,2.2],[1,2.2],[3.3,1.9],[-1.4,5.4],[1,5.4],[3.3,4.3],[4.7,3],[4.7,5.6],[-1.4,6.9],[1.6,6.9],[4.7,7]].forEach(p=>a(...p,.0915));for(const y of[-2.4,-4.2])for(const x of[-.3,.42])a(x,y,.0735);for(const q of more)a(...q);
     for(let i=0;i<=120;i+=4){const x=-45+90*i/120,dy=.18*Math.cos(.06*x),k=Math.hypot(1,dy);for(const w of[-.55,.55])a(x-dy/k*w,yc(x)+w/k,.0835)}
     const th=x=>Math.atan(.18*Math.cos(.06*x)),own=PL.slice(0,18);for(const [x,f] of [-1,1,-2,2,-3,3,-4,4].map(q=>[q*10.2,0]).concat([14,24.5,35,-22,-33].map(q=>[q,1]))){const r=th(x)+(f?Math.PI:0),nx=-Math.sin(th(x)),ny=Math.cos(th(x)),s=f?-1:1,cx=x+s*nx*6.02,cy=yc(x)+s*ny*6.02;for(const [px,py,pr] of own.slice(0,14))a(cx+px*Math.cos(r)-py*Math.sin(r),cy+px*Math.sin(r)+py*Math.cos(r),pr)}}
   const pile=(()=>{const hh=2.3,g=new THREE.CylinderGeometry(1,1,hh,low?10:16,3,true),uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*.6,uv.getY(i)*1.6);const m=new THREE.InstancedMesh(g,new THREE.ShaderMaterial({uniforms:sh({uMap:{value:TEX.conc_c},uNoise:G.uNoise,uTint:{value:new THREE.Vector3(.82,.86,.82)},uAlg:{value:.62}}),vertexShader:PILE_V,fragmentShader:PILE_F}),PL.length);const M=new THREE.Matrix4();PL.forEach(([x,y,r],i)=>{M.makeScale(r*S,1,r*S).setPosition(x*S,SEA+.06-hh/2,-y*S);m.setMatrixAt(i,M)});m.frustumCulled=false;m.matrixAutoUpdate=false;U.add(m);return m})();
@@ -80,12 +81,12 @@ export function makeSea({scene,renderer,S,SEA,G,TEX,unpack,LIFEH,bytes,yc,low,WE
         const Q=SS[d2<near?0:1],p=Q.p,r=Q.r,o=Q.n*4;p.array[o]=a.x;p.array[o+1]=a.y;p.array[o+2]=a.z;p.array[o+3]=a.sc;r.array[o]=a.yaw+(a.sway?.12*Math.sin(t*.9+a.sd*2):0);r.array[o+1]=(a.pit||0)+(a.sway?.10*Math.sin(t*1.1+a.sd):0);r.array[o+2]=a.ph;r.array[o+3]=KIND[k][0]===3?(a.roll||0):KIND[k][0]===2?1:KIND[k][0]===1?.8:k==='shark'?.75:Math.min(1.25,.45+(a.spd||0)*1.3);Q.n++}
       for(const Q of SS){Q.g.instanceCount=Q.n;Q.m.visible=Q.n>0;if(Q.n)Q.p.needsUpdate=Q.r.needsUpdate=true}}}
   const corals=cam=>{for(const o of reefs){const d=Math.hypot(o.userData.far[0]-cam.position.x,o.userData.far[1]-cam.position.z);o.visible=dive||d<(low?13:20);o.geometry=d<(low?3.8:5.5)?rhi:rlo}};
-  const extra=[];                                // bathers and others add their own draw step here
-  return{U,get rt(){return rt},bed,wave,load,stairs,extra,g0,gb,PL,uRefr,mk,sh,animals:A,get ready(){return ready},get dive(){return dive},
+  const others=(dt,cam)=>n6?.step(dt,cam,dive);const extra=[];                                // bathers and others add their own draw step here
+  return{U,get six(){return n6},get rt(){return rt},bed,wave,load,stairs,extra,g0,gb,PL,uRefr,mk,sh,animals:A,get ready(){return ready},get dive(){return dive},
     size(w,h,glass){const i=+!!glass,r=rts[i]||=mkRT(low?2:4);if(r!==rt){rt=r;kept=false}G.uUW.value=rt.texture;const k=glass?1:low?.6:.66,a=Math.max(8,Math.round(w*k)),b=Math.max(8,Math.round(h*k));if(rt.width!==a||rt.height!==b){rt.setSize(a,b);kept=false}},
     /* above water: draw the under-water world into its own picture; the sea then bends it */
-    draw(cam,dt,on,skip){G.uUWK.value=0;if(dive){uRefr.value=0;if(ready){animals(dt,cam);corals(cam)}kept=false;return}if(!on){kept=false;return}if(skip&&kept){late+=dt;G.uUWK.value=1;return}      // slow cards draw it every other frame and show the last picture in between
-      if(ready)animals(dt+late,cam);late=0;kept=true;uRefr.value=1;corals(cam);
+    draw(cam,dt,on,skip){G.uUWK.value=0;if(dive){uRefr.value=0;if(ready){animals(dt,cam);others(dt,cam);corals(cam)}kept=false;return}if(!on){kept=false;return}if(skip&&kept){late+=dt;G.uUWK.value=1;return}      // slow cards draw it every other frame and show the last picture in between
+      if(ready){animals(dt+late,cam);others(dt+late,cam)}late=0;kept=true;uRefr.value=1;corals(cam);
       for(const o of dv)o.visible=false;const ac=renderer.autoClear,c=renderer.getClearColor(new THREE.Color()),al=renderer.getClearAlpha();renderer.setClearColor(0,0);renderer.setRenderTarget(rt);renderer.autoClear=true;renderer.clear();renderer.render(U,cam);renderer.setRenderTarget(null);renderer.setClearColor(c,al);renderer.autoClear=ac;G.uPV.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);G.uUWK.value=1},
     /* below water the same things are drawn directly */
     setDive(v){if(v===dive)return;dive=v;G.uUw.value=v?1:0;uRefr.value=v?0:1;for(const o of dv)o.visible=v;for(const o of reefs)o.visible=true;seaMesh.material=v?under:top;if(v)scene.add(U);else{scene.remove(U)}}}}

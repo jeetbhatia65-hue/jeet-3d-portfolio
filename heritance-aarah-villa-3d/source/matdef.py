@@ -141,4 +141,15 @@ MD_=dict(
  signwood=dict(tex='dark',c=(196, 178, 168),s=(1.2, 0.6),r=1),
  signbrass=dict(c=(246, 190, 104),r=.30,metal=1),
  rope2=dict(tex='canvas',c=(222, 200, 160),s=(0.06, 0.06),r=.95),
- coral=dict(c=(236, 112, 62),r=.22))
+ coral=dict(c=(236, 112, 62),r=.22),
+ # version 6
+ ceramic6=dict(c=(228, 229, 226),r=.045),
+ lamp6=dict(c=(255,236,206),e=1),
+ seat6=dict(c=(227, 228, 225),r=.10),
+ wcwater=dict(c=(206, 216, 218),r=.02),
+ silver6=dict(c=(208, 210, 211),r=.24,metal=1),
+ rubber6=dict(c=(52, 52, 52),r=.7),
+ tissue6=dict(c=(244, 243, 239),r=.95,dbl=1),
+ walnut6=dict(tex='teak',c=(178, 140, 112),s=(.62, .31),r=1),
+ spkcloth=dict(tex='canvas',c=(104, 100, 96),s=(.11, .11),r=.95),
+)

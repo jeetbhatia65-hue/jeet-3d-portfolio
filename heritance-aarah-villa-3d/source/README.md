@@ -1,4 +1,4 @@
-# Heritance Aarah villa walkthrough, version 5: source
+# Heritance Aarah villa walkthrough, version 6: source
 
 Independent recreation measured from the reference video. Not an official resort site.
 Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
@@ -9,6 +9,7 @@ Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
 - `build/`: `villa.blend`, `hm.blend` (honeymoon props), compressed models (`villa.opt.glb`, `props.opt.glb`, `hm.bin`), colliders (`col.json`), tour route (`path.json`), light levels (`lm.json` day, `lm2.json` sunset).
 - `b2/`: finished textures and light maps (`tex/`), wave settings (`sea.json`), sunset sun position (`dusk.json`).
 - `material-maker/`: `resort_wicker.ptex`, the editable wicker material.
+- `v6/`: everything new in version 6: toilet, shower button and speaker, sea animals (`life/`), music (`music/`), television films.
 - `v5/`: everything new in version 5: doors, bottles, snorkel set, light for them, butler (`ppl/`).
 - `voice/`: what the butler says, word times, and the scripts that make the recordings.
 - `v4/`: everything new in version 4: moving parts, taps, shower, sign, sea life (`life/`), guests and vehicles (`ppl/`), sounds (`snd/`).
@@ -36,9 +37,26 @@ Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
 4. `voice/g2p.py`, `voice/tts.py`, `voice/make.py`: the recordings from `voice/script.json`, with word times and mouth shapes in `voice/voice.json`. Needs the Kokoro model files. `check.py` and `wer.py` listen to them with speech recognition
 5. In `web/src/`: `gait.js` (walking for everybody: the foot on the ground stays put), `butler.js` (body, face, hands, light, shadow), `escort.js` (the visit, stop by stop, and his company for a guest who explores alone), `voice.js` (sound, text and mouth in step)
 
+### New in version 6
+1. `v6/v6.py`, `v6save.py`, `v6bake.py -- day 14`, `v6bake.py -- dusk 14`, `v6exp.py`, `node web/v6enc.mjs`: ceramic toilet, push button for the rain shower, walnut speaker, each with its own light. `slab.py`, `wcroom.py -- day 2048 160`, `wcroom.py -- dusk 2048 160`, `wclamp.py -- 2048 200`, `lampmerge.py`: the toilet room without the wall panel that stood in it, and its ceiling lamp, in the bathroom's light maps
+2. `v6/life/sp6b.py` (uses `sp6a.py`, `sp6.py`), `lifexp6.py`, `node web/genc.mjs life6`: octopus, turtle, squid, lionfish, anemone, giant clam, porcupine fish, moon jelly. They live in `web/src/life6.js`
+3. `v6/music/make.py`: three tunes, played by FluidSynth with the FluidR3 instruments
+4. `v6/film6.py 1`, `film6.py 2`, `cut6.py 1`, `cut6.py 2`: the two television films, recorded in the page itself (the finished films, `tvf1` and `tvf2`, are in `../assets/`; copy them to `b2/tex/` before a build)
+5. `voice/takes.py`, `takes2.py`, `make6.py`: the new voice (Supertonic 3), several takes for every sentence, the best one kept
+6. In `web/src/`: `arms.js` (arms, hands and fingers), `escort.js` (new tour, sending the butler away and calling him back), `music.js`, `tv.js`, the visitor's golf cart in `people.js`, its lay-by in `outside.js`
+
 ## Views
 - `?view=sunset`, `?view=honeymoon` or `?view=sunset,honeymoon` at the end of the link opens the page that way.
 - Light maps: `lm_*` day, `ls_*` sunset, `hx_*` contact shade and candle glow of the honeymoon props.
+
+## What changed from version 5
+- The butler's arms and hands are worked out anew: he turns before he shows something, his hand closes round the real handle and follows it, no arm swings behind his back, no jumps between two gestures.
+- He keeps clear of walls, furniture and open doors on the whole way.
+- Warmer voice, shorter sentences, small pauses. Speed switch from 1x to 2x.
+- He can be sent away and called back at any time, and asks at the end of the tour.
+- Soft music in the room from a speaker, television with two films and a seat to watch them from.
+- New ceramic toilet under a ceiling lamp. A wall panel that stood 9 cm inside that room is gone, so its tiled wall, the paper roll and the bin show completely.
+- A golf cart for the visitor, and different sea animals by every neighbouring villa.
 
 ## What changed from version 4
 - A butler shows the villa and explains it by voice. He opens doors, cupboards, fridge and taps by hand. The camera follows him; the guest can look around at any time.

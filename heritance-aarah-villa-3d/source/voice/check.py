@@ -1,5 +1,5 @@
 import numpy as np,onnxruntime as rt,librosa,soundfile as sf,sys,glob,re
-M=rt.InferenceSession('mos/dns/DNSMOS/DNSMOS/sig_bak_ovr.onnx',providers=['CPUExecutionProvider'])
+M=rt.InferenceSession('/home/claude/voice/mos/dns/DNSMOS/DNSMOS/sig_bak_ovr.onnx',providers=['CPUExecutionProvider'])
 def mos(a,sr):
     a=librosa.resample(a.astype(np.float32),orig_sr=sr,target_sr=16000);n=int(9.01*16000)
     while len(a)<n: a=np.append(a,a)
@@ -14,7 +14,7 @@ _R=None
 def asr(a,sr):
     global _R
     import sherpa_onnx
-    if _R is None: d='asr/sherpa-onnx-whisper-small.en/';_R=sherpa_onnx.OfflineRecognizer.from_whisper(encoder=d+'small.en-encoder.int8.onnx',decoder=d+'small.en-decoder.int8.onnx',tokens=d+'small.en-tokens.txt',num_threads=4)
+    if _R is None: d='/home/claude/voice/asr/sherpa-onnx-whisper-small.en/';_R=sherpa_onnx.OfflineRecognizer.from_whisper(encoder=d+'small.en-encoder.int8.onnx',decoder=d+'small.en-decoder.int8.onnx',tokens=d+'small.en-tokens.txt',num_threads=4)
     s=_R.create_stream();s.accept_waveform(sr,a.astype(np.float32));_R.decode_stream(s);return s.result.text.strip()
 def pitch(a,sr):
     f,v,_=librosa.pyin(a.astype(np.float32),fmin=60,fmax=300,sr=sr);f=f[~np.isnan(f)];return np.median(f),12*np.log2(np.percentile(f,90)/np.percentile(f,10))

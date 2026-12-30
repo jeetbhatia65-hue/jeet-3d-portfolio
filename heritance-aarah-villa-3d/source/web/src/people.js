@@ -1,4 +1,4 @@
-/* guests on the jetty (walking, cycling, riding in the golf cart with the butler) and families in the lagoon.
+/* guests on the jetty (walking, cycling, riding in the golf cart with the butler), a second cart for the visitor, and families in the lagoon.
    One skeleton of 22 joints for everybody; a guest is a small mesh, a picture and 66 numbers x 4 per frame. */
 import * as THREE from 'three';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -48,7 +48,7 @@ const GL_F=COMMON+/* glsl */`varying vec3 vWP,vN;varying vec4 vC;varying float v
 /* shadows on the planks, worked out from the joints: soft lozenges for limbs, a side view for the bicycle, boxes for the cart */
 const SH_V=/* glsl */`uniform vec4 uBox;varying vec2 vP;void main(){vP=uBox.xy+position.xz*uBox.zw;gl_Position=projectionMatrix*viewMatrix*vec4(vP.x,.0065,vP.y,1.);}`;
 const SH_H=/* glsl */`varying vec2 vP;uniform float uK,uC,uJ;uniform vec3 uTi;const float S=1.33;
-float edge(){vec2 q=vec2(vP.x,-vP.y)/S;float yc=-6.02+3.*sin(.06*q.x),dy=.18*cos(.06*q.x);float o=(q.y-yc)*inversesqrt(1.+dy*dy)*S;float on=smoothstep(1.015,.995,abs(o));return max(on,step(-.5,q.x)*step(q.x,.62)*step(yc,q.y)*step(q.y,-1.3));}
+float edge(){vec2 q=vec2(vP.x,-vP.y)/S;float yc=-6.02+3.*sin(.06*q.x),dy=.18*cos(.06*q.x);float o=(q.y-yc)*inversesqrt(1.+dy*dy)*S;float on=smoothstep(1.015,.995,abs(o)),xf=q.x+dy*inversesqrt(1.+dy*dy)*o/S;on=max(on,step(.77,xf)*step(xf,7.48)*step(-2.56,o)*step(o,-.95));return max(on,step(-.5,q.x)*step(q.x,.62)*step(yc,q.y)*step(q.y,-1.3));}
 void put(float s,float c){float e=edge();if(e<=0.)discard;gl_FragColor=vec4(mix(vec3(1.),uTi,clamp(s,0.,1.)*uK*e)*(1.-clamp(c,0.,1.)*uC*e),1.);}`;
 const SH_F=SH_H+/* glsl */`uniform vec4 uS[10];uniform vec4 uQ[10];uniform vec4 uF;
 void main(){float k=1.;if(uK>.01)for(int i=0;i<10;i++){vec2 a=uS[i].xy,b=uS[i].zw,d=b-a;float t=clamp(dot(vP-a,d)/max(dot(d,d),1e-5),0.,1.),r=mix(uQ[i].x,uQ[i].y,t),w=mix(uQ[i].z,uQ[i].w,t),q=length(vP-a-d*t);k*=1.-smoothstep(r+w,max(r-w,0.),q)*.97;}
@@ -67,6 +67,8 @@ void main(){vec2 d=vP-uM.xy;vec2 p=vec2(d.x*uM.w-d.y*uM.z,d.x*uM.z+d.y*uM.w);   
 const DROP_V=/* glsl */`attribute float aS;uniform vec2 uRes;varying float vS;void main(){vS=aS;vec4 p=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=max(aS>0.?aS*projectionMatrix[1][1]*uRes.y*.5/-p.z:0.,0.);if(aS<=0.)gl_Position=vec4(2.);}`;
 const DROP_F=COMMON+/* glsl */`varying float vS;void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q);if(r>1.)discard;vec3 c=skyTex(normalize(vec3(q.x,.35-q.y*.5,-.4)),4.)*.75+uSunC*.35*smoothstep(.5,0.,length(q+vec2(.3,.4)));gl_FragColor=vec4(fin(c*uOut),.62*(1.-r*.6));}`;
 
+/* the lay-by where the visitor's cart waits: from..to along the jetty (plan units), its outer edge and the parked cart (metres from the middle of the jetty) */
+export const BAY={x0:.75,x1:7.5,out:-2.60,o:-1.80,a:2.62,b:5.63};
 export async function makePeople({scene,renderer,life,S,SEA,G,TEX,bytes,unpack,pick,Sound,low,camera}){
   const H=PPLH;if(!H)return{view(){},step(){},show(){},block:()=>false};
   const u=await bytes('ppl.bin');await MeshoptDecoder.ready;const root=new THREE.Group();root.matrixAutoUpdate=false;
@@ -119,7 +121,7 @@ export async function makePeople({scene,renderer,life,S,SEA,G,TEX,bytes,unpack,p
     place(cam,vis){const px=this.p,a=this.dist/this.R;this.m.makeRotationY(this.yaw).multiply(M1.makeRotationZ(this.lean)).setPosition(px.x,px.y,px.z);sp.center.set(px.x,.9,px.z);sp.radius=2.1;const d=sp.center.distanceTo(cam.position);this.d=d;this.on=vis&&this.fd.value>.01&&d<95&&fr.intersectsSphere(sp);const l=d<(low?6:12)?0:1;
       for(const q of this.parts){q.o.visible=this.on;if(!this.on)continue;q.o.geometry=VG[q.n][l];M2.identity();if(q.f==='w')M2.makeRotationX(a);else if(q.f==='wr')M2.makeRotationY(Math.PI).multiply(M3.makeRotationX(-a));else if(q.f==='f')M2.makeRotationY(this.st).multiply(M3.makeRotationX(a));else if(q.f==='fr')M2.makeRotationY(this.st+Math.PI).multiply(M3.makeRotationX(-a));else if(q.f==='c')M2.makeRotationX(this.crank);else if(q.f==='s')M2.makeRotationX(.70).multiply(M3.makeRotationZ(-this.st*4));
         q.o.matrixWorld.copy(this.m).multiply(M1.makeTranslation(q.x,q.y,q.z)).multiply(M2);q.o.matrix.copy(q.o.matrixWorld)}}}
-  const bikes=[new Ride('bike',[.165,.420,.385]),new Ride('bike',[.640,.150,.095])],cart=new Ride('cart',[1,1,1]);
+  const bikes=[new Ride('bike',[.165,.420,.385]),new Ride('bike',[.640,.150,.095])],cart=new Ride('cart',[1,1,1]),mine=new Ride('cart',[.70,.86,.83]);
   const riders=[new Guest('cy_f').play('ride_cy_f',0,0),new Guest('cy_m').play('ride_cy_m',0,0)],crew=[[new Guest('butler').play('drive'),.27,.10],[new Guest('pa_f').play('sit_f'),.265,-.86],[new Guest('pa_m').play('sit_m'),-.265,-.86]];
   for(const p of riders)p.ride=true;
   for(const [p] of crew){p.cart=true;p.fd=p.m.material.uniforms.uFd=cart.fd}
@@ -128,7 +130,7 @@ export async function makePeople({scene,renderer,life,S,SEA,G,TEX,bytes,unpack,p
   const at=(x,o,v)=>{const d=dy(x),k=Math.hypot(1,d);return v.set(x*S-d/k*o,0,-(yc(x)*S+o/k))};
   const head=(x,s)=>{const d=dy(x),k=Math.hypot(1,d);return Math.atan2(s/k,-s*d/k)};                       // heading when moving along the jetty in direction s
   const onJ=p=>{const o=(p.y-yc(p.x))*S/Math.hypot(1,dy(p.x));return Math.abs(o)<1.15&&Math.abs(p.x)<44?o:null};
-  let vis={x:0,o:null};
+  let vis={x:0,o:null,w:.30};
   /* ----- couples out for a stroll ----- */
   const rnd=(a,b)=>a+Math.random()*(b-a),pickOf=a=>a[Math.random()*a.length|0];
   const toJ=(X,Z,p)=>{let x=X/S,o=0;for(let i=0;i<3;i++){const d=dy(x),k=Math.hypot(1,d);o=(-Z-yc(x)*S)*k;x=(X+d/k*o)/S}p.x=x;p.o=o};      // place on the jetty from metres
@@ -142,30 +144,57 @@ export async function makePeople({scene,renderer,life,S,SEA,G,TEX,bytes,unpack,p
   function traffic(dt){let done=true;
     line.forEach((L,i)=>{const r=L.r,k=Math.hypot(1,dy(r.x)),half=i<2?.30:.58,mx=i<2?.62:.40;let v=V0,o=cdir*(i<2?.46:.40);
       if(i){const q=line[i-1].r,gap=(q.x-r.x)*cdir*S;if(Math.abs(q.x)<END&&gap<(i===2?5:3))v=Math.min(v,Math.max(0,(gap-(i===2?3.6:2.2))*1.2))}
-      if(vis.o!==null){const g=(vis.x-r.x)*cdir*S*k-(i<2?.95:1.45);if(g>-4.5&&g<11){const need=half+.30;if(Math.abs(o-vis.o)<need){const alt=vis.o>0?-mx:mx;if(Math.abs(alt-vis.o)>=need&&i<2)o=alt;else if(Math.abs(alt-vis.o)>=need&&g>2)o=alt}
+      if(vis.o!==null){const g=(vis.x-r.x)*cdir*S*k-(i<2?.95:1.45)-(vis.w>.5?1.42:0);if(g>-4.5-(vis.w>.5?2:0)&&g<11){const need=half+vis.w;if(Math.abs(o-vis.o)<need){const alt=vis.o>0?-mx:mx;if(Math.abs(alt-vis.o)>=need&&i<2)o=alt;else if(Math.abs(alt-vis.o)>=need&&g>2)o=alt}
           if(g>-.2&&Math.abs(r.o-vis.o)<need)v=Math.min(v,Math.max(0,(g-.95)*.9));if(g<7&&g>1&&r.v>.5&&bell<=0&&Math.abs(r.x)<END){bell=i<2?9:7;Sound.play('bell',true,.5+.5*sst(8,2,g))}}}
       r.tg=o;r.hold=r.v<.05&&Math.abs(r.x)<END&&v>.2?(r.hold||0)+dt:r.v>.4?0:r.hold||0;const go=r.hold>5;{const len=i<2?.95:1.42;for(const g of GR)for(const p of g.a){if(go)break;const l=(p.x-r.x)*cdir*S*k,e=p.o-r.o;if(l<-len-.4||l>len+4.2)continue;       // brake for anybody still in the lane, and never swing into somebody alongside
         if(l>len-.1&&Math.abs(e)<half+.30)v=Math.min(v,Math.max(0,(l-len-.55)*1.1));if(l<len+1.1&&Math.abs(e)<half+.42&&(o-r.o)*e>0)o=r.o}}
       r.v+=clamp(v-r.v,-dt*2.6,dt*1.1);if(Math.abs(r.x)<END+3||r.x*cdir<0){done=false}
       r.x+=cdir*r.v*dt/(S*k);r.dist+=r.v*dt;const sl=.42*Math.max(.18,Math.min(1,r.v)),od=clamp(o-r.o,-dt*sl,dt*sl);r.o+=od;r.crank=r.dist/r.R/2.35;
       const ya=head(r.x,cdir)+cdir*Math.atan2(od/Math.max(dt,1e-3),Math.max(r.v,.6))*.9;r.yaw+=wrap(ya-r.yaw)*(1-Math.exp(-dt*5));r.st+=(clamp(wrap(head(r.x+cdir*1.5,cdir)-r.yaw)*1.2,-.3,.3)-r.st)*Math.min(1,dt*4);r.lean=i<2?clamp(-r.st*.25,-.08,.08)+.010*Math.sin(r.crank):.0025*Math.sin(r.dist*3.1)*Math.min(1,r.v);
-      at(clamp(r.x,-END-.3,END+.3),r.o,r.p);if(i===2)r.p.y=.0035*Math.sin(r.dist*7.3)*Math.min(1,r.v);r.fd.value=sst(END+.2,END-1.6,Math.abs(r.x))});
-    if(done){cw+=dt;if(cw>10){cw=0;cdir=-cdir;[0,3.2,17].forEach((g,i)=>{const r=line[i].r;r.x=-cdir*(END+1+g);r.o=cdir*.42;r.v=V0;r.yaw=head(r.x,cdir)})}}
+      at(clamp(r.x,-END-.3,END+.3),r.o,r.p);if(i===2)r.p.y=.0035*Math.sin(r.dist*7.3)*Math.min(1,r.v);r.fd.value=sst(END+.2,END-1.6,Math.abs(r.x))*(r.go?Math.max(0,1-r.go/.8):1)});
+    if(done){cw+=dt;if(cw>10&&!away()){cw=0;cdir=-cdir;[0,3.2,17].forEach((g,i)=>{const r=line[i].r;r.x=-cdir*(END+1+g);r.o=cdir*.42;r.v=V0;r.yaw=head(r.x,cdir)})}}
     bell-=dt}
-  let lane=1;const near=(x,m)=>{let b=null;for(const {r} of line){const d=(x-r.x)*cdir*S;if(d>-3.4&&d<m&&(b===null||d<b)){b=d;lane=Math.sign(r.v<.3?r.o:r.tg||r.o)||1}}return b};      // metres until the next wheels get here
+  /* ----- the visitor's own cart: he drives it along the jetty, it keeps to its side and brakes for people. The others leave the jetty meanwhile ----- */
+  const WB=1.95,E_=29.2,LAT=.50,me=Object.assign(mine,{x:BAY.a,o:BAY.o,dir:1,v:0,on_:false,p:new THREE.Vector3(),eye:new THREE.Vector3(),rp:0,rr:0,tg:BAY.o,held:false,why:''});me.fd.value=1;
+  const inBay=()=>me.o<-.52,away=()=>me.on_||!inBay();
+  const pose_=()=>{at(me.x,me.o,me.p);const j=.0030*Math.sin(me.dist*7.3)*Math.min(1,Math.abs(me.v)/1.5);me.p.y=j;me.lean=.0022*Math.sin(me.dist*3.1)*Math.min(1,Math.abs(me.v));me.rp=.0016*Math.sin(me.dist*5.1)*Math.min(1,Math.abs(me.v));me.rr=-me.lean;const s=Math.sin(me.yaw),c=Math.cos(me.yaw);me.eye.set(me.p.x+.27*c-.07*s,1.47+j,me.p.z-.27*s-.07*c)};
+  me.yaw=head(me.x,1);pose_();
+  /* f: -1 (back) .. 1 (forward), s: a little to the left or right on the jetty */
+  me.drive=(dt,f,s,quick)=>{const k=Math.hypot(1,dy(me.x)),bay=inBay();let v=f>0?f*(quick?3.7:2.6):f*1.25;me.why='';me.f=me.held?0:Math.abs(f)>.1?Math.sign(f):0;let L=me.dir*.40;
+    if(me.held)v=0;const way=Math.sign(Math.abs(me.v)>.05?me.v:v)||1,sg=me.dir*way,lim=(d,g=.9)=>{v=Math.sign(v)*Math.min(Math.abs(v),Math.max(0,d*g))};      // sg: the direction along x in which it moves
+    if(v){lim((E_-me.x*sg)*S,.7);if((E_-me.x*sg)*S<.6)me.why='end';
+      if(bay||me.o<-.45)lim(((sg>0?BAY.x1-me.x:me.x-BAY.x0)*S*k-1.50)-Math.max(0,-.45-me.o)/LAT*.86,1.3);      // out of the lay-by before its end
+      for(const g of GR)for(const p of g.a){const l=(p.x-me.x)*sg*S*k,e=Math.abs(p.o-me.o);if(l>-1.2&&l<9&&(e<.93||bay&&p.o<.35)){const q=l-1.42-.75;if(q<3){lim(Math.max(0,q));if(q<.5)me.why='people'}}else if(l>-2&&l<10&&p.o*L>-.1&&!bay)L=me.o}      // somebody walks on that side: stay on this one until he is passed
+      if(me.man){const l=(me.man.x-me.x)*sg*S*k,o=(me.man.y-yc(me.man.x))*S/k;if(l>-1.2&&l<8&&Math.abs(o)<1.2&&(Math.abs(o-me.o)<.93||bay&&o<.35))lim(Math.max(0,l-1.42-.75))}
+      for(const {r} of line){if(r.fd.value<.4)continue;const l=(r.x-me.x)*sg*S*k,h=r===cart?1.45:.95;if(l>-3&&l<14&&(r===cart||Math.abs(r.o-me.o)<.86||bay)){const q=l-1.45-h-.8;if(q<4||bay){lim(Math.max(0,q),.7);if(q<1)me.why='cart'}}}}
+    me.v+=clamp(v-me.v,-dt*(Math.abs(v)<Math.abs(me.v)||v*me.v<0?2.6:1.2),dt*(Math.abs(v)<Math.abs(me.v)||v*me.v<0?2.6:1.2));if(Math.abs(me.v)<.004&&!v)me.v=0;
+    me.tg=bay&&Math.abs(me.v)<.02&&!f?me.o:clamp((bay?-.40:L)-s*me.dir*.34,-.43,.43);const od=clamp(me.tg-me.o,-dt*LAT*Math.abs(me.v),dt*LAT*Math.abs(me.v));me.o+=od;me.x+=me.dir*me.v*dt/(S*k);me.dist+=me.v*dt;
+    const ya=head(me.x,me.dir)+me.dir*Math.sign(me.v||1)*Math.atan2(od/Math.max(dt,1e-3),Math.max(Math.abs(me.v),.4)),b=me.yaw;me.yaw+=wrap(ya-me.yaw)*(1-Math.exp(-dt*4.2*Math.min(1,.2+Math.abs(me.v))));if(!me.v)me.yaw=b;
+    const w=wrap(me.yaw-b)/Math.max(dt,1e-3),st=Math.abs(me.v)>.12?clamp(Math.atan(WB*w/me.v)*1.5,-.5,.5):me.st;me.st+=(st-me.st)*Math.min(1,dt*5);pose_();return wrap(me.yaw-b)};
+  me.enter=()=>{me.on_=true;me.v=0};me.leave=()=>{me.on_=false;me.v=me.f=0};
+  /* turn round (the picture is dark for a moment) */
+  me.turn=()=>{const y=me.yaw;me.dir=-me.dir;me.v=0;me.st=0;if(inBay()){me.x=me.dir>0?BAY.a:BAY.b;me.o=BAY.o}else me.o=me.dir*.40;me.yaw=head(me.x,me.dir);pose_();return wrap(me.yaw-y)};
+  me.park=()=>{me.v=0;me.st=0;me.dir=1;me.x=BAY.a;me.o=BAY.o;me.yaw=head(me.x,1);pose_()};me.bay=inBay;
+  /* where to stand after getting out: beside the cart, on the side with room */
+  me.side=()=>{for(const l of[0,.4,-.4,.8,-.8,1.2,-1.2,1.7,-1.7,2.3,-2.3]){const x=me.x+l,o=inBay()?-.62:-Math.sign(me.o||1)*.64;at(x,o,tmp);const q=[tmp.x/S,-tmp.z/S];let ok=true;for(const p of all)if(!p.cart&&!p.sea&&p.fd.value>.5&&(p.pos.x-tmp.x)**2+(p.pos.z-tmp.z)**2<.64)ok=false;if(ok)return q}at(me.x,-Math.sign(me.o||1)*.64,tmp);return[tmp.x/S,-tmp.z/S]};
+  me.back=0;const seen=(x,z)=>{sp.center.set(x,.9,z);sp.radius=2.2;return fr.intersectsSphere(sp)};
+  function own(dt){me.tm=(me.tm||0)+dt;                                                  // the other cart and the bicycles leave as soon as nobody looks, the borrowed cart goes back to its place the same way
+    if(away())for(const {r} of line){if(r.fd.value<=0||Math.abs(r.x)>END)continue;const d=Math.hypot(r.p.x-camera.position.x,r.p.z-camera.position.z);if(r.go||d>17||(d>4&&!seen(r.p.x,r.p.z))){r.go=(r.go||0)+dt;if(r.go>.8||!seen(r.p.x,r.p.z)){r.x=cdir*(END+4);r.v=0;r.go=0;r.fd.value=0}}}else for(const {r} of line)r.go=0;
+    if(!me.on_&&!inBay()){const d=Math.hypot(me.p.x-camera.position.x,me.p.z-camera.position.z);if(d>15&&!seen(me.p.x,me.p.z)||d>34)me.park()}}
+  let lane=1;const near=(x,m)=>{let b=null;if(me.on_&&(me.f||Math.abs(me.v)>.15)){const g=Math.sign(me.dir*(Math.abs(me.v)>.05?me.v:me.f)),d=(x-me.x)*g*S;if(d>-3.4&&d<m){b=d;lane=Math.sign(inBay()?-1:me.o)||1}}for(const {r} of line){if(r.fd.value<.05)continue;const d=(x-r.x)*cdir*S;if(d>-3.4&&d<m&&(b===null||d<b)){b=d;lane=Math.sign(r.v<.3?r.o:r.tg||r.o)||1}}return b};      // metres until the next wheels get here
   function stroll(g,dt){const c0=(g.a[0].x+g.a[1].x)/2,cm=near(c0,12.5),give=cm!==null,side=give?-lane:-cdir;g.t-=dt;
     const vd=vis.o===null?99:Math.abs(vis.x-g.x)*S;g.hi=(g.hi||0)-dt;
     if(g.st==='walk'){if((g.x>g.x1&&g.dir>0)||(g.x<g.x0&&g.dir<0)){g.dir=-g.dir;g.st='stop';g.t=rnd(5,9);g.act='look'}else if(g.t<0){g.st='stop';g.t=rnd(8,14);g.act=pickOf(['look','talk','laugh','pic'])}}
     else if(g.t<0&&!give){g.st='walk';g.t=rnd(11,20)}
-    if(vd<3.6&&g.hi<=0&&vis.o!==null&&!give){g.hi=45;g.st='stop';g.t=4.6;g.act='wave';g.wv=Math.random()<.6?1:0}
+    if(vd<3.6&&g.hi<=0&&vis.o!==null&&!give&&vis.w<.5){g.hi=45;g.st='stop';g.t=4.6;g.act='wave';g.wv=Math.random()<.6?1:0}
     const walk=g.st==='walk'&&!(give&&cm<6.5&&cm>-2.6);let v=walk?g.pace:0;
-    if(vis.o!==null&&walk){const ah=(vis.x-g.x)*g.dir*S;if(ah>-.3&&ah<1.7&&Math.abs(vis.o-g.a[0].o)<.62&&Math.abs(vis.o-g.a[1].o)<.9)v=0}
+    if(vis.o!==null&&walk&&vis.w<.5){const ah=(vis.x-g.x)*g.dir*S;if(ah>-.3&&ah<1.7&&Math.abs(vis.o-g.a[0].o)<.62&&Math.abs(vis.o-g.a[1].o)<.9)v=0}
     if(v){let bh=0;for(const p of g.a)bh=Math.max(bh,(g.x-p.x)*g.dir*S-.75);v*=clamp(1-bh*.8,0,1)}      // nobody is left behind
     g.v+=clamp(v-g.v,-dt*1.6,dt*.9);const kk=Math.hypot(1,dy(g.x));g.x+=g.dir*g.v*dt/(S*kk);const T=[g.dir/kk,-g.dir*dy(g.x)/kk];
-    g.a.forEach((p,i)=>{const w=p.w_;let lag,o,face=null;const one=give||(vis.o!==null&&vd<4&&Math.abs(vis.o)<.55);
+    g.a.forEach((p,i)=>{const w=p.w_;let lag,o,face=null;const sc=!inBay()&&Math.abs(me.v)<=.15&&!me.f&&Math.abs(me.x-g.x)*S<3.8,one=give||sc||(vis.o!==null&&vd<4&&Math.abs(vis.o)<.55);
       if(g.st==='stop'){lag=i?.46:-.46;o=side*(give?.74:g.act==='wave'?.50:.70);if(g.act==='talk'||g.act==='laugh'){face=Math.atan2(g.a[1-i].pos.x-p.pos.x,g.a[1-i].pos.z-p.pos.z);const out=head(p.x,1)+side*Math.PI/2;face+=wrap(out-face)*.22}else if(g.act==='wave'){face=Math.atan2(camera.position.x-p.pos.x,camera.position.z-p.pos.z)}else face=head(p.x,1)+side*Math.PI/2+(i?-.25:.2)}
-      else if(one){lag=i?.52:-.52;o=side*.74}else{lag=i?.07:-.07;o=side*(i?.24:.75)}
-      if(vis.o!==null&&vd<3&&!give&&g.st==='walk'&&Math.abs(vis.o-o)<.62)o=vis.o>0?-.74:.74;
+      else if(one){lag=i?.52:-.52;o=(sc?-Math.sign(me.o||1):side)*.74}else{lag=i?.07:-.07;o=side*(i?.24:.75)}
+      if(vis.o!==null&&vd<3&&!give&&!sc&&g.st==='walk'&&Math.abs(vis.o-o)<.62)o=vis.o>0?-.74:.74;
       at(g.x-g.dir*lag/S,o,tmp);const dx=tmp.x-w.x,dz=tmp.z-w.z,ds=Math.hypot(dx,dz);let vx=0,vz=0;
       // on the way together, or a few steps to one's own spot, or standing: never anything in between
       if(g.v>.10){p.home=false;vx=T[0]*g.v+dx*.85;vz=T[1]*g.v+dz*.85;const l=Math.hypot(vx,vz),m=Math.min(g.pace*1.35,w.v0*1.4);if(l>m){vx*=m/l;vz*=m/l}}
@@ -215,27 +244,28 @@ export async function makePeople({scene,renderer,life,S,SEA,G,TEX,bytes,unpack,p
   const sq=new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2),ti={value:new THREE.Vector3(.50,.53,.60)},uK={value:1},uC={value:.5};const SHP=[],NS=low?6:12;
   const smat=(f,u_)=>{const m=new THREE.Mesh(sq,new THREE.ShaderMaterial({uniforms:{uBox:{value:new THREE.Vector4()},uK,uC,uTi:ti,...u_},vertexShader:SH_V,fragmentShader:f,transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.ZeroFactor,blendDst:THREE.SrcColorFactor}));m.frustumCulled=false;m.matrixAutoUpdate=false;m.renderOrder=5;m.visible=false;m.userData.nomask=true;root.add(m);return m};
   for(let i=0;i<NS;i++)SHP.push(smat(SH_F,{uS:{value:new Float32Array(40)},uQ:{value:new Float32Array(40)},uF:{value:new THREE.Vector4()}}));
-  const SHV=line.map((L,i)=>smat(SV_F,{uM:{value:new THREE.Vector4()},uL:{value:new THREE.Vector2()},uCart:{value:i===2?1:0}}));
+  const SHC=[...line.map(l=>l.r),mine],SHV=SHC.map((L,i)=>smat(SV_F,{uM:{value:new THREE.Vector4()},uL:{value:new THREE.Vector2()},uCart:{value:i>1?1:0}}));
   const SEG=[[16,15,.050,.058],[15,14,.060,.082],[20,19,.050,.058],[19,18,.060,.082],[0,3,.135,.150],[4,5,.060,.095],[7,8,.050,.042],[8,9,.040,.036],[11,12,.050,.042],[12,13,.040,.036]];
   function shadows(cam){const L=G.uSun.value,day=L.y>.2;uK.value=day?.86:0;uC.value=day?.42:.50;const kx=day?-L.x/L.y:0,kz=day?-L.z/L.y:0;let n=0;
     const list=all.filter(p=>!p.sea&&p.m.visible&&p.d<(low?13:24)&&!p.cart).sort((a,b)=>a.d-b.d);
     for(const m of SHP)m.visible=false;for(const p of list){if(n>=NS)break;const m=SHP[n++],U=m.material.uniforms,s=U.uS.value,q=U.uQ.value,P=p.jp;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;const wide=/_f$/.test(p.n)&&/^(gb|in|af|ea)/.test(p.n)?.055:0;
       SEG.forEach(([a,b,r0,r1],i)=>{const A=a*3,B=b*3,ya=Math.max(P[A+1],0),yb=Math.max(P[B+1]+(i===5?.10:0),0),o=i*4;s[o]=P[A]+kx*ya;s[o+1]=P[A+2]+kz*ya;s[o+2]=P[B]+kx*yb;s[o+3]=P[B+2]+kz*yb;const w=i<4?wide:0;q[o]=r0+w;q[o+1]=r1+w;q[o+2]=.012+.030*ya;q[o+3]=.012+.030*yb;x0=Math.min(x0,s[o],s[o+2]);x1=Math.max(x1,s[o],s[o+2]);z0=Math.min(z0,s[o+1],s[o+3]);z1=Math.max(z1,s[o+1],s[o+3])});
       const f=U.uF.value;f.set(P[48],P[50],P[60],P[62]);x0=Math.min(x0,f.x,f.z)-.3;x1=Math.max(x1,f.x,f.z)+.3;z0=Math.min(z0,f.y,f.w)-.3;z1=Math.max(z1,f.y,f.w)+.3;U.uBox.value.set((x0+x1)/2,(z0+z1)/2,(x1-x0)/2,(z1-z0)/2);m.visible=true}
-    line.forEach(({r},i)=>{const m=SHV[i];m.visible=r.on&&r.d<(low?20:40)&&r.fd.value>.9;if(!m.visible)return;const U=m.material.uniforms,sy=Math.sin(r.yaw),cy=Math.cos(r.yaw);U.uM.value.set(r.p.x,r.p.z,sy,cy);U.uL.value.set(kx*cy-kz*sy,kx*sy+kz*cy);const h=i===2?1.6+1.9*Math.hypot(kx,kz):1.1+1.1*Math.hypot(kx,kz);U.uBox.value.set(r.p.x,r.p.z,h,h)})}
+    SHC.forEach((r,i)=>{const m=SHV[i];m.visible=r.on&&r.d<(low?20:40)&&r.fd.value>.9;if(!m.visible)return;const U=m.material.uniforms,sy=Math.sin(r.yaw),cy=Math.cos(r.yaw);U.uM.value.set(r.p.x,r.p.z,sy,cy);U.uL.value.set(kx*cy-kz*sy,kx*sy+kz*cy);const h=i>1?1.6+1.9*Math.hypot(kx,kz):1.1+1.1*Math.hypot(kx,kz);U.uBox.value.set(r.p.x,r.p.z,h,h)})}
   /* ----- every frame ----- */
   let first=true,hidden=false;
-  function step(dt,pos,zone,mode){time+=dt;const o=onJ(pos);vis.x=pos.x;vis.o=zone==='swim'||zone==='under'?null:o;const jet=zone!=='bath',wet=zone!=='bath';if(!jet&&!wet){hidden=true;for(const p of all)p.m.visible=false;for(const r of [...bikes,cart])for(const q of r.parts)q.o.visible=false;for(const m of[...SHP,...SHV])m.visible=false}
-    const st=Math.min(dt,.1);traffic(st);for(const g of GR)stroll(g,st);
+  function step(dt,pos,zone,mode){time+=dt;const o=onJ(pos);vis.x=me.on_?me.x:pos.x;vis.o=zone==='swim'||zone==='under'?null:me.on_?inBay()?null:me.o:o;vis.w=me.on_?.58:.30;const jet=zone!=='bath',wet=zone!=='bath';if(!jet&&!wet){hidden=true;for(const p of all)p.m.visible=false;for(const r of [...bikes,cart,mine])for(const q of r.parts)q.o.visible=false;for(const m of[...SHP,...SHV])m.visible=false}
+    const st=Math.min(dt,.1);traffic(st);own(st);for(const g of GR)stroll(g,st);
     const nl=Math.hypot(LV[0].cx-camera.position.x,LV[0].cz-camera.position.z)<30,nf=Math.hypot(FAM.cx-camera.position.x,FAM.cz-camera.position.z)<30;LV.forEach((L,i)=>couple(L,st,i,nl));family(st,nf);rain(st);
     if(!jet)return;fm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);fr.setFromProjectionMatrix(fm);
     line.forEach(({r},i)=>{r.place(camera,true);if(i<2){const p=riders[i];p.fd.value=r.fd.value;p.vis=r.on;p.a.t=r.crank/6.28318*CL[p.a.k].len;p.pos.copy(r.p);p.turn(r.yaw);const b=p.q,l=r.lean/2,s=Math.sin(l),c=Math.cos(l);const x=b[0],y=b[1],z=b[2],w=b[3];b[0]=x*c+y*s;b[1]=y*c-x*s;b[2]=z*c+w*s;b[3]=w*c-z*s}});
+    me.place(camera,true);
     for(const [p,x,z] of crew){p.vis=cart.on;p.step(st);const s=Math.sin(cart.yaw),c=Math.cos(cart.yaw);p.pos.set(cart.p.x+x*c+z*s,cart.p.y,cart.p.z-x*s+z*c);p.turn(cart.yaw)}
     for(const p of all)if(p.see(camera,true)||first)p.body?p.tread(st):p.pose();first=false;shadows(camera);
-    const dc=Math.hypot(cart.p.x-camera.position.x,cart.p.z-camera.position.z);const out=zone==='jetty'||zone==='porch'||zone==='sun'||zone==='deck';Sound.loop('cart',out&&Math.abs(cart.x)<END?sst(17,2,dc)*(.25+.75*Math.min(1,cart.v/2)):0,.8+.25*Math.min(1,cart.v/2.2))}
+    const dc=Math.hypot(cart.p.x-camera.position.x,cart.p.z-camera.position.z);const out=zone==='jetty'||zone==='porch'||zone==='sun'||zone==='deck';const cl=out&&Math.abs(cart.x)<END&&cart.fd.value>.1?sst(17,2,dc)*(.25+.75*Math.min(1,cart.v/2)):0,ml=me.on_?.20+.80*Math.min(1,Math.abs(me.v)/2):0;Sound.loop('cart',Math.max(cl,ml),ml>cl?.70+.42*Math.min(1.4,Math.abs(me.v)/2.6):.8+.25*Math.min(1,cart.v/2.2))}
   /* does somebody stand in the visitor's way? */
-  function block(x,y,ox,oy){const X=x*S,Z=-y*S,A=ox*S,B=-oy*S;if(cart.fd.value>.5&&zoneNear(X,Z,cart.p,2.2)){const f=(a,b)=>{const dx=a-cart.p.x,dz=b-cart.p.z,s=Math.sin(cart.yaw),c=Math.cos(cart.yaw),u=dx*c-dz*s,v=dx*s+dz*c;return[Math.max(Math.abs(u)-.60,0),Math.max(Math.abs(v+.04)-1.45,0)]},n=f(X,Z),q=f(A,B),dn=Math.hypot(...n),dq=Math.hypot(...q);if(dn<.24&&dn<=dq)return true}
+  function block(x,y,ox,oy){const X=x*S,Z=-y*S,A=ox*S,B=-oy*S;for(const ct of[cart,me])if(!(ct===me&&me.on_)&&ct.fd.value>.5&&zoneNear(X,Z,ct.p,2.2)){const f=(a,b)=>{const dx=a-ct.p.x,dz=b-ct.p.z,s=Math.sin(ct.yaw),c=Math.cos(ct.yaw),u=dx*c-dz*s,v=dx*s+dz*c;return[Math.max(Math.abs(u)-.60,0),Math.max(Math.abs(v+.04)-1.45,0)]},n=f(X,Z),q=f(A,B),dn=Math.hypot(...n),dq=Math.hypot(...q);if(dn<.24&&dn<=dq)return true}
     for(const p of all){if(p.cart||p.fd.value<.5)continue;const r=p.sea?.42:.36,dx=X-p.pos.x,dz=Z-p.pos.z,d=dx*dx+dz*dz;if(d<r*r){const e=(A-p.pos.x)**2+(B-p.pos.z)**2;if(d<e)return true}}return false}
   const zoneNear=(x,z,p,r)=>(x-p.x)**2+(z-p.z)**2<r*r;
   root.updateMatrixWorld(true);scene.add(root);
-  return{root,all,GR,LV,FAM,line,cart,bikes,crew,CL,CH,step,block,view(q){shade.value=q?1:0;lamp.value=q?2.6:0;ti.value.set(...(q?[.7,.7,.76]:[.50,.53,.60]))},show(v){root.visible=v},warp(s,pos={x:0,y:-4.3},z='jetty'){for(let i=0;i<s*20;i++)step(.05,pos,z,'walk')},get cdir(){return cdir}}}
+  return{root,all,GR,LV,FAM,line,cart,mine,bikes,crew,CL,CH,step,block,view(q){shade.value=q?1:0;lamp.value=q?2.6:0;ti.value.set(...(q?[.7,.7,.76]:[.50,.53,.60]))},show(v){root.visible=v},warp(s,pos={x:0,y:-4.3},z='jetty'){for(let i=0;i<s*20;i++)step(.05,pos,z,'walk')},get cdir(){return cdir}}}

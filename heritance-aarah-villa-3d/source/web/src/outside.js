@@ -60,3 +60,23 @@ export async function buildNeighbours(scene,parts,{S,thatch,makeMat,black,low}){
   return{sets,cull(cam,mask=-1){F.setFromProjectionMatrix(PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));let bits=0;for(let i=0;i<M.length;i++)if(mask>>i&1&&F.intersectsSphere(ball[i]))bits|=1<<i;
       for(const s of sets){let n=0,key=0;for(const k of s.ids)if(bits>>k&1)key|=1<<k;if(key===s.key)continue;s.key=key;for(const k of s.ids)if(key>>k&1)M[k].toArray(s.a.array,16*n++);if(n){s.a.clearUpdateRanges();s.a.addUpdateRange(0,n*16);s.a.needsUpdate=true}for(const m of s.m){m.count=n;m.visible=n>0}}},
     show(v){for(const s of sets)for(const m of s.m)m.visible=v&&(s.key===''||m.count>0)}}}
+
+/* the lay-by next to the jetty, for the visitor's golf cart: planks, edge boards, and the posts it stands on. w = [x along the jetty in plan units, metres from its middle, height] -> metres */
+export function bayGeo(S,B){
+  const pt=(x,o,h)=>{const d=.18*Math.cos(.06*x),k=Math.hypot(1,d);return[x*S-d/k*o,h,-(yc(x)*S+o/k)]},st=.75,L=[];const sv=x=>-62.297-(x-2.25)*1.016/.75;
+  const mk=()=>{const p=[],n=[],u=[],l=[],m=[],ix=[];return{p,n,u,l,m,ix,quad(a,b,c,d,uv,day,dusk){const i=p.length/3,e=[0,1,2].map(q=>b[q]-a[q]),f=[0,1,2].map(q=>d[q]-a[q]);let N=[e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]];const q=Math.hypot(...N);N=N.map(v=>v/q);[a,b,c,d].forEach((v,j)=>{p.push(...v);n.push(...N);u.push(...uv[j]);l.push(...day);m.push(...dusk)});ix.push(i,i+1,i+2,i,i+2,i+3)},
+    geo(lx){const g=new THREE.BufferGeometry(),f=(a,c)=>new THREE.Float32BufferAttribute(a,c);g.setAttribute('position',f(p,3));g.setAttribute('normal',f(n,3));g.setAttribute('uv',f(u,2));g.setIndex(ix);const enc=(a,q)=>f(a.map((v,i)=>i%4===3?v:Math.sqrt(v/lx[q])),4);g.userData.L=[enc(l,0),enc(m,1)];return g}}};
+  // light: open to the sky by day; at sunset the low sun misses the planks
+  const TOP=[[.93,.91,1.03,.92],[.215,.22,.30,0]],SID=[[.36,.40,.42,.25],[.095,.10,.125,.0]],UND=[[.10,.13,.14,0],[.03,.034,.045,0]],i0=-1.035;
+  const A=mk(),E=mk();for(let x=B.x0;x<B.x1-.01;x+=st){const y=x+st;
+    A.quad(pt(x,B.out,0),pt(y,B.out,0),pt(y,i0,0),pt(x,i0,0),[[B.out,sv(x)],[B.out,sv(y)],[i0,sv(y)],[i0,sv(x)]],...TOP);
+    A.quad(pt(x,B.out,-.2),pt(y,B.out,-.2),pt(y,B.out,0),pt(x,B.out,0),[[B.out-.2,sv(x)],[B.out-.2,sv(y)],[B.out,sv(y)],[B.out,sv(x)]],...SID);
+    A.quad(pt(x,i0,-.2),pt(y,i0,-.2),pt(y,B.out,-.2),pt(x,B.out,-.2),[[i0,sv(x)],[i0,sv(y)],[B.out,sv(y)],[B.out,sv(x)]],...UND)}
+  A.quad(pt(B.x1,B.out,-.2),pt(B.x1,i0,-.2),pt(B.x1,i0,0),pt(B.x1,B.out,0),[[B.out,-.2],[i0,-.2],[i0,0],[B.out,0]],...SID);A.quad(pt(B.x0,i0,-.2),pt(B.x0,B.out,-.2),pt(B.x0,B.out,0),pt(B.x0,i0,0),[[i0,-.2],[B.out,-.2],[B.out,0],[i0,0]],...SID);
+  // edge boards on the three free sides
+  const board=(a,b,w,hx)=>{const h0=-.0066,h1=.0598;const q=(P,o,h)=>[P[0]+o[0],h,P[2]+o[2]],l=Math.hypot(b[0]-a[0],b[2]-a[2]),u=l;const z=[0,0,0];E.quad(q(a,z,h1),q(b,z,h1),q(b,w,h1),q(a,w,h1),[[0,0],[u,0],[u,.095],[0,.095]],...TOP);E.quad(q(a,z,h0),q(b,z,h0),q(b,z,h1),q(a,z,h1),[[0,0],[u,0],[u,.07],[0,.07]],...SID);E.quad(q(b,w,h0),q(a,w,h0),q(a,w,h1),q(b,w,h1),[[0,0],[u,0],[u,.07],[0,.07]],...SID);
+    E.quad(q(a,w,h0),q(a,z,h0),q(a,z,h1),q(a,w,h1),[[0,0],[.095,0],[.095,.07],[0,.07]],...SID);E.quad(q(b,z,h0),q(b,w,h0),q(b,w,h1),q(b,z,h1),[[0,0],[.095,0],[.095,.07],[0,.07]],...SID)};
+  const sub=(a,b)=>[a[0]-b[0],0,a[2]-b[2]];for(let x=B.x0;x<B.x1-.01;x+=st){const a=pt(x+.004,B.out-.055,0),b=pt(x+st-.004,B.out-.055,0);board(a,b,sub(pt(x,B.out+.040,0),pt(x,B.out-.055,0)))}
+  for(const [x,s] of [[B.x0,1],[B.x1,-1]]){const w=sub(pt(x+.095/S*s,-1.8,0),pt(x,-1.8,0)),e=sub(pt(x-.02*s/S,-1.8,0),pt(x,-1.8,0)),q=(P)=>[P[0]+e[0],0,P[2]+e[2]];if(s>0)board(q(pt(x,-1.04,0)),q(pt(x,B.out-.055,0)),w);else board(q(pt(x,B.out-.055,0)),q(pt(x,-1.04,0)),w)}
+  const posts=[];for(const x of[B.x0+.25,B.x0+2.4,B.x1-2.4,B.x1-.25]){const q=pt(x,B.out+.14,0);posts.push([q[0]/S,-q[2]/S,.0835])}
+  return{deck:A,edge:E,posts,pt}}

@@ -47,8 +47,8 @@ export class Body{
   chain(from=0){const r=this.r,W=this.W,X=this.X,P=this.P,J=r.J,A=r.A,pr=r.par;for(let b=from;b<this.n;b++){const o=b*4,j=b*3;qmul(W,o,A,o,X,o);if(b){const s=pr[b]*3;qrot(X,pr[b]*4,J[j]-J[s],J[j+1]-J[s+1],J[j+2]-J[s+2],o3,0);P[j]=P[s]+o3[0];P[j+1]=P[s+1]+o3[1];P[j+2]=P[s+2]+o3[2]}}}
   one(b){const o=b*4,j=b*3,r=this.r,s=r.par[b]*3,J=r.J;qmul(this.W,o,r.A,o,this.X,o);qrot(this.X,r.par[b]*4,J[j]-J[s],J[j+1]-J[s+1],J[j+2]-J[s+2],o3,0);for(let i=0;i<3;i++)this.P[j+i]=this.P[s+i]+o3[i]}
   /* keep the feet where they stand. walk: {c: motion, t: moment} or null when standing */
-  feet(dt,yaw,walk,first){const P=this.P,W=this.W,J=this.r.J,g=this.ground||0;let low=9;
-    for(const a of[16,20]){low=Math.min(low,P[a*3+1]-J[a*3+1]-g,P[a*3+4]-J[a*3+4]-g)}
+  feet(dt,yaw,walk,first){const P=this.P,W=this.W,J=this.r.J,g=this.ground||0,dip=this.dip||0;let low=9;      // dip: how far the hips are lowered on purpose, with bent knees
+    for(const a of[16,20]){low=Math.min(low,P[a*3+1]-J[a*3+1]-g+dip,P[a*3+4]-J[a*3+4]-g+dip)}
     if(this.sh===null||first){this.sh=(this.sh||0)-low;for(let b=0;b<this.n;b++)P[b*3+1]-=low;low=0;for(const f of this.ft){f.on=0;f.w=0;f.st=null}}else this.sh+=-low*(1-Math.exp(-dt*13));
     const want=[];
     for(let s=0;s<2;s++){const a=(s?20:16)*3,f=this.ft[s],ax=P[a],az=P[a+2],tx=P[a+3],tz=P[a+5],fy=Math.atan2(tx-ax,tz-az),ha=P[a+1]-J[a+1]-g,ht=P[a+4]-J[a+4]-g,q=want[s]={ax,az,tx,tz,fy,ha,ht,lift:0};
