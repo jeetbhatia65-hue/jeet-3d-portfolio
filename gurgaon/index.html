@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>3 BHK floor in Gurgaon: 3D walkthrough</title>
+<meta name="description" content="Walk through a furnished 3 BHK floor in Gurgaon, by day or in the evening, on your phone or computer. Unofficial 3D concept made from the floor plan.">
+<meta name="robots" content="noindex,nofollow">
+<meta property="og:type" content="website"><meta property="og:url" content="https://jeetbhatia65-hue.github.io/jeet-3d-portfolio/gurgaon/"><meta property="og:title" content="3 BHK floor in Gurgaon: 3D walkthrough">
+<meta property="og:description" content="Walk through a furnished 3 BHK floor in Gurgaon, by day or in the evening, on your phone or computer. Unofficial 3D concept made from the floor plan.">
+<meta property="og:image" content="https://jeetbhatia65-hue.github.io/jeet-3d-portfolio/gurgaon/preview.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14110e">
+<link rel="icon" href="data:,"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#f5f0e7;--dim:#c9c0b2;--glass:rgba(24,20,16,.56);--line:rgba(245,240,231,.16);--amber:#f0a45c;--clay:#cf7443;--b:max(16px,env(safe-area-inset-bottom));--r:max(14px,env(safe-area-inset-right));--l:max(14px,env(safe-area-inset-left));--t:max(12px,env(safe-area-inset-top))}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#14110e;color:var(--ink);font:500 15px/1.4 "Albert Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+[hidden]{display:none!important}
+#view,#view canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#view canvas{cursor:grab}#view canvas:active{cursor:grabbing}
+.ui{opacity:0;transition:opacity .6s .2s}.in .ui{opacity:1}
+.gl{background:var(--glass);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);border:1px solid var(--line)}
+/* where you are */
+#head{position:fixed;left:var(--l);top:var(--t);max-width:calc(100vw - 96px);pointer-events:none;border-radius:15px;padding:9px 14px 10px}
+#rn{font-size:21px;font-weight:600;line-height:1.15;letter-spacing:-.01em}
+#rs{color:var(--ink);opacity:.92;font-size:14px;font-variant-numeric:tabular-nums;margin-top:2px}
+#un{font-size:11.5px;color:var(--dim);margin-top:4px}
+/* buttons */
+#side{position:fixed;right:var(--r);top:var(--t);display:flex;flex-direction:column;gap:9px}
+.ib{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;transition:background .2s,color .2s,transform .12s}
+.ib:active{transform:scale(.94)}.ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ib span{position:absolute;right:54px;white-space:nowrap;font-size:13px;padding:5px 10px;border-radius:9px;background:rgba(20,17,14,.82);opacity:0;pointer-events:none;transition:opacity .15s}
+@media(hover:hover){.ib:hover{background:rgba(48,40,32,.78)}.ib:hover span{opacity:1}}
+.ib.lit{background:var(--amber);color:#2a1a0c;border-color:transparent}.ib.off{opacity:.62}
+#b-tod .moon{display:block}#b-tod .sun{display:none}#b-tod.eve .moon{display:none}#b-tod.eve .sun{display:block}
+#dock{position:fixed;right:var(--r);bottom:var(--b);display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+#mini{width:172px;padding:7px 8px;border-radius:15px;display:block;line-height:0;transition:transform .12s}#mini:active{transform:scale(.97)}#mini svg{width:100%}
+#b-tour{height:46px;border-radius:23px;padding:0 19px 0 15px;display:flex;align-items:center;gap:9px;font-weight:600}
+#b-tour svg{width:18px;height:18px;fill:currentColor}#b-tour .stop{display:none}#b-tour.lit .play{display:none}#b-tour.lit .stop{display:block}
+.walls path{fill:#6d6154;stroke:#6d6154;stroke-width:.24;stroke-linejoin:miter}.walls .rail{stroke-width:.12}
+.floors path{fill:#e9e1d3;transition:fill .25s}.floors .here{fill:var(--amber)}.floors .st{fill:#b9ad9b}.floors .step{fill:none;stroke:#8f8474;stroke-width:.03}.floors .win{fill:#a9d0dd}.floors .gap{fill:#e9e1d3}
+.me circle{fill:#1d1712;stroke:#fff;stroke-width:.07}.me .cone{fill:rgba(29,23,18,.42)}
+/* thumb stick */
+#joy{position:fixed;left:calc(var(--l) + 6px);bottom:calc(var(--b) + 6px);width:124px;height:124px;border-radius:50%;display:none;touch-action:none}
+#joy::before{content:"";position:absolute;inset:0;border-radius:50%;background:rgba(24,20,16,.34);border:1.5px solid rgba(245,240,231,.34)}
+#joy i{position:absolute;left:36px;top:36px;width:52px;height:52px;border-radius:50%;background:rgba(245,240,231,.86);box-shadow:0 3px 12px rgba(0,0,0,.35)}#joy.on i{background:#fff}
+.touch #joy{display:block}.touring #joy{display:none}
+/* captions of the tour */
+#cap{position:fixed;left:50%;bottom:var(--b);transform:translate(-50%,24px);width:min(620px,calc(100vw - 28px));border-radius:19px;padding:14px 14px 12px 18px;opacity:0;pointer-events:none;transition:opacity .35s,transform .35s}
+#cap.up{opacity:1;transform:translate(-50%,0);pointer-events:auto}#cap p{font-size:16px;line-height:1.42;text-wrap:pretty}
+#cap div{display:flex;align-items:center;gap:8px;margin-top:9px}.dots{flex:1;margin:0!important;gap:5px!important}.dots i{width:6px;height:6px;border-radius:50%;background:rgba(245,240,231,.28)}.dots .d{background:rgba(245,240,231,.7)}.dots .n{background:var(--amber);width:16px;border-radius:4px}
+.tb{height:38px;padding:0 14px;border-radius:12px;font-weight:600;font-size:14px;background:rgba(245,240,231,.13)}.tb.p{background:var(--ink);color:#241c14}
+.touring #dock{bottom:calc(var(--b) + 160px)}.touring #b-tour{display:none}
+/* measuring */
+#dims{position:fixed;inset:0;pointer-events:none}.dim{position:absolute;left:0;top:0;background:rgba(255,151,62,.96);color:#241203;border-radius:9px;padding:3px 9px 4px;font-variant-numeric:tabular-nums;white-space:nowrap;transition:opacity .2s;text-align:center;line-height:1.15}.dim b{font-weight:600;font-size:14px;display:block}.dim span{font-size:12px}
+/* sheets */
+.sheet{position:fixed;inset:0;display:grid;place-items:center;padding:14px;background:rgba(12,10,8,.55);opacity:0;transition:opacity .25s;z-index:5}.sheet.up{opacity:1}
+.card{background:#211b16;border:1px solid var(--line);border-radius:22px;width:min(980px,100%);max-height:calc(100dvh - 28px);overflow:auto;padding:16px 18px 18px}
+#plan.tall .card{width:auto;height:calc(100dvh - 28px);display:flex;flex-direction:column}#plan.tall #planbox{flex:1;min-height:0}#plan.tall svg{height:100%;width:auto;display:block;margin:auto;max-width:100%}
+.card header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:10px}.card h2{font-size:19px;font-weight:600;letter-spacing:-.01em}.card header p{color:var(--dim);font-size:14px}
+#planbox svg{width:100%;display:block}#planbox [data-r]{cursor:pointer}#planbox text{text-anchor:middle;fill:#2a221a;font-weight:600;pointer-events:none}#planbox .sz{font-weight:500;fill:#6b5c4a}
+@media(hover:hover){#planbox .floors [data-r]:hover{fill:#f7d9b6}}
+#info .card{width:min(560px,100%)}#info .card>div{display:grid;gap:12px;font-size:15px;line-height:1.5;user-select:text;-webkit-user-select:text}#info h3{font-size:15px;font-weight:600;margin-bottom:2px}#info p,#info li{color:#e2d9cb}#info ul{padding-left:18px}#info small{color:var(--dim);font-size:13px;line-height:1.5}#info a{color:var(--amber)}
+/* start */
+#load{position:fixed;inset:0;z-index:9;background:#14110e;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;text-align:center;transition:opacity .65s}#load.gone{opacity:0;pointer-events:none}
+#draw{width:min(430px,82vw);--p:0}#draw path{fill:none;stroke:#e9ddcb;stroke-width:.075;stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--p));transition:stroke-dashoffset .5s}#draw .o{stroke:var(--clay)}
+#load h1{font-size:clamp(24px,6.2vw,34px);font-weight:600;letter-spacing:-.02em;line-height:1.12;text-wrap:balance}#load .s{color:var(--dim);max-width:33ch;text-wrap:pretty}
+#bar{width:min(260px,64vw);height:3px;border-radius:3px;background:rgba(245,240,231,.16);overflow:hidden}#bar i{display:block;height:100%;background:var(--amber);transform:scaleX(0);transform-origin:left;transition:transform .3s}
+#pct{font-variant-numeric:tabular-nums;color:var(--dim);font-size:14px}.cta{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.go{height:50px;padding:0 24px;border-radius:25px;font-weight:600;font-size:16px;background:var(--amber);color:#2a1a0c}.go.b{background:rgba(245,240,231,.12);color:var(--ink)}
+#veil{position:fixed;inset:0;background:#0d0b09;opacity:0;pointer-events:none;transition:opacity .22s;z-index:3}#veil.on{opacity:1}
+.mark{position:fixed;width:26px;height:26px;margin:-13px;border:2px solid #fff;border-radius:50%;pointer-events:none;animation:mk .7s ease-out forwards}@keyframes mk{from{transform:scale(.4);opacity:1}to{transform:scale(1.5);opacity:0}}
+.busy #b-tod svg{animation:mk2 1s infinite alternate}@keyframes mk2{to{opacity:.3}}
+@media(max-width:520px){#mini{width:150px}#rn{font-size:19px}#cap p{font-size:15px}}
+@media(max-height:460px){#side{flex-direction:row}.ib span{display:none}#joy{width:108px;height:108px}#joy i{left:28px;top:28px}#mini{width:140px}}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important;animation-duration:.01s!important}}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="dims" class="ui" hidden></div>
+<div id="head" class="ui gl"><div id="rn"></div><div id="rs"></div><div id="un">Unofficial 3D concept made from the floor plan</div></div>
+<div id="side" class="ui">
+ <button class="ib gl" id="b-tod" aria-label="Show evening"><svg viewBox="0 0 24 24" class="moon"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.500Z"/></svg><svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.400M5.6 18.4 7 17M17 7l1.4-1.4"/></svg><span>Evening</span></button>
+ <button class="ib gl" id="b-lamp" aria-label="Lights in this room" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 14.500A6 6 0 1 1 15.5 14.500c-.7.6-1 1.2-1 2v.5h-5v-.5c0-.8-.3-1.4-1-2Z"/></svg><span>Lights in this room</span></button>
+ <button class="ib gl" id="b-dim" aria-label="Room sizes" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 15.5 15.5 3 21 8.5 8.5 21ZM7 11.500l2 2M10 8.500l2.7 2.700M13 5.500l2 2"/></svg><span>Room sizes</span></button>
+ <button class="ib gl" id="b-snd" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500ZM15.5 9a4 4 0 0 1 0 6M18 6.500a7.5 7.5 0 0 1 0 11"/></svg><span>Sound</span></button>
+ <button class="ib gl" id="b-info" aria-label="About this model"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.600v.1"/></svg><span>About</span></button>
+</div>
+<div id="joy" class="ui"><i></i></div>
+<div id="dock" class="ui">
+ <button id="mini" class="gl" aria-label="Open the floor plan"></button>
+ <button id="b-tour" class="gl"><svg viewBox="0 0 24 24" class="play"><path d="M7 4.500v15l12.5-7.500Z"/></svg><svg viewBox="0 0 24 24" class="stop"><path d="M6 6h12v12H6Z"/></svg>Guided tour</button>
+</div>
+<div id="cap" class="gl" role="status" aria-live="polite"><p></p><div><div class="dots"></div><button class="tb" id="t-stop">Stop</button><button class="tb p" id="t-next">Next room</button></div></div>
+<div id="plan" class="sheet" hidden><div class="card"><header><div><h2>Floor plan</h2><p>Tap a room to go there</p></div><button class="tb" data-close>Close</button></header><div id="planbox"></div></div></div>
+<div id="info" class="sheet" hidden><div class="card"><header><h2>About this model</h2><button class="tb" data-close>Close</button></header><div>
+ <p>This is an unofficial 3D concept. It was built from one floor plan, Category B (I), and is not made, checked or approved by the developer.</p>
+ <section><h3>Taken from the drawing</h3><p>Walls, doors, windows, balconies and the sizes of the living room, kitchen, bedrooms and toilets.</p></section>
+ <section><h3>Chosen for this model</h3><p>Furniture, colours, ceiling design, lights, wardrobes, exact tiles, ceiling height (2.90 m), the floor it stands on and everything outside the windows. The real flat will look different.</p></section>
+ <section><h3>How to look around</h3><ul><li>Drag to look, tap the floor to walk there. On a phone use the stick, on a computer W A S D or the arrow keys.</li><li>Tap doors, switches, fans, taps, showers and the television.</li></ul></section>
+ <section><h3>3D model by J3D</h3><p>Want your home or project like this? <a href="https://wa.me/918447084908" target="_blank" rel="noopener">Message on WhatsApp</a></p></section>
+ <small>Sky photographs: Poly Haven (CC0). Trees outside: ez-tree (MIT). Flower vase: Khronos sample models (CC0). Potted caladium: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DiffuseTransmissionPlant" target="_blank" rel="noopener">Diffuse Transmission Plant</a> by Rico Cilliers and Eric Chadwick, Darmstadt Graphics Group (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), simplified. Tour voice: a computer voice, Supertonic 3. Page: three.js and meshoptimizer (MIT).</small></div></div></div>
+<div id="chat" class="sheet" hidden><div class="card" style="width:min(420px,100%)"><header><h2>Made by J3D</h2><button class="tb" data-close>Close</button></header><p style="color:#e2d9cb;margin-bottom:14px">Want your home or project as a walkthrough like this one?</p><div class="cta" style="justify-content:flex-start"><a class="go" style="display:inline-flex;align-items:center;text-decoration:none" href="https://wa.me/918447084908" target="_blank" rel="noopener">Message on WhatsApp</a><button class="go b" id="tvoff">Turn the television off</button></div></div></div>
+<div id="veil"></div>
+<div id="load"><svg id="draw" viewBox="-.4 -7 17.8 7.4" aria-hidden="true"></svg><h1>3 BHK floor, Category B (I)</h1><p class="s" id="msg">Unofficial 3D concept made from the floor plan. Loading the rooms.</p><div id="bar"><i></i></div><div id="pct">0%</div><div class="cta"><button class="go" id="go" hidden>Start the tour</button><button class="go b" id="go2" hidden>Walk by myself</button></div></div>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","meshopt":"./lib/meshopt_decoder.module.js"}}</script>
+<script type="module" src="./app/main.js"></script>
+</body>
+</html>
