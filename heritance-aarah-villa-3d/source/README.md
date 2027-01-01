@@ -1,4 +1,4 @@
-# Heritance Aarah villa walkthrough, version 6: source
+# Heritance Aarah villa walkthrough, version 7: source
 
 Independent recreation measured from the reference video. Not an official resort site.
 Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
@@ -9,6 +9,7 @@ Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
 - `build/`: `villa.blend`, `hm.blend` (honeymoon props), compressed models (`villa.opt.glb`, `props.opt.glb`, `hm.bin`), colliders (`col.json`), tour route (`path.json`), light levels (`lm.json` day, `lm2.json` sunset).
 - `b2/`: finished textures and light maps (`tex/`), wave settings (`sea.json`), sunset sun position (`dusk.json`).
 - `material-maker/`: `resort_wicker.ptex`, the editable wicker material.
+- `v7/`: everything new in version 7: the lagoon and the island for the drone film, and the distance check for the flights.
 - `v6/`: everything new in version 6: toilet, shower button and speaker, sea animals (`life/`), music (`music/`), television films.
 - `v5/`: everything new in version 5: doors, bottles, snorkel set, light for them, butler (`ppl/`).
 - `voice/`: what the butler says, word times, and the scripts that make the recordings.
@@ -45,9 +46,20 @@ Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
 5. `voice/takes.py`, `takes2.py`, `make6.py`: the new voice (Supertonic 3), several takes for every sentence, the best one kept
 6. In `web/src/`: `arms.js` (arms, hands and fingers), `escort.js` (new tour, sending the butler away and calling him back), `music.js`, `tv.js`, the visitor's golf cart in `people.js`, its lay-by in `outside.js`
 
+### New in version 7
+1. `v7/world.py` (where everything lies), `seamap.py` (depth, corals and white water of the lagoon), `island.py` (ground, tree crowns, places of palms and houses), `frond.py` (leaf of a coconut palm): all calculated, no downloads
+2. In `web/src/`: `air.js` (island, palms, beach houses, long jetties with their villas, boats), `drone.js` (the eight flights: places, looks, angles), new parts of the sea in `glsl.js`, a second shadow picture for the whole lagoon in `main.js`
+3. `v7/walls.py`, `clearance.py`: take the finished villa out of the page and measure how far every flight stays from walls, doors and furniture (at least 27 cm)
+
 ## Views
+- `?view=drone` starts the drone film by itself. It can be joined with the others: `?view=sunset,drone`.
 - `?view=sunset`, `?view=honeymoon` or `?view=sunset,honeymoon` at the end of the link opens the page that way.
 - Light maps: `lm_*` day, `ls_*` sunset, `hx_*` contact shade and candle glow of the honeymoon props.
+
+## What changed from version 6
+- Drone film with eight flights from outside to inside, as one film or one by one.
+- The villa now lies in a whole lagoon: reef, deep sea, island, two more jetties with 58 villas, boats. It can also be seen from the jetty.
+- The small gap between the two roofs is closed, and the bathroom mirror no longer gets dark on small screens.
 
 ## What changed from version 5
 - The butler's arms and hands are worked out anew: he turns before he shows something, his hand closes round the real handle and follows it, no arm swings behind his back, no jumps between two gestures.

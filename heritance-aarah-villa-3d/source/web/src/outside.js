@@ -3,14 +3,14 @@ import {MeshoptSimplifier} from 'three/addons/libs/meshopt_simplifier.module.js'
 let seed=11;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const zBath=x=>3.95-Math.abs(x-2.32)*2.45/2.32,k=3.05/2.65,kh=3.05/3.95;
 /* roof planes, plan units: outline, height, direction of fall */
-const P=[
+export const P=[
  {p:[[-2.42,-.95],[-2.42,7.75],[.15,7.75],[.15,2.9]],z:(x)=>1.55+(x+2.5)*k,d:[-1,0]},
  {p:[[2.42,2.47],[2.42,7.75],[.15,7.75],[.15,2.9],[1.46,.95],[2.12,.95],[2.12,2.47]],z:(x)=>1.55+(2.8-x)*k,d:[1,0]},
  {p:[[-2.42,-1.05],[.90,-1.05],[.90,.44],[1.33,.44],[1.46,.95],[.15,2.9]],z:(x,y)=>1.55+(y+1.05)*kh,d:[0,-1]},
- {p:[[0,-1.98],[0,-.98],[.9,-.98],[.9,.4],[2.32,.4],[2.32,-1.98]],z:zBath,d:[-1,0]},
+ {p:[[0,-1.98],[0,-1.08],[.05,-1.04],[.9,.115],[1.12,.42],[1.5,.94],[2.32,.94],[2.32,-1.98]],z:zBath,d:[-1,0]},{p:[[1.47,.90],[1.47,3.1],[2.32,3.1],[2.32,.90]],z:zBath,d:[-1,0]},
  {p:[[4.64,-1.98],[4.64,3.1],[2.32,3.1],[2.32,-1.98]],z:zBath,d:[1,0]}];
 const EAVE=[[[-2.42,-1.0],[-2.42,7.75],1.64,1.64,[-1,0]],[[2.42,2.47],[2.42,7.75],1.985,1.985,[1,0]],[[-2.42,-1.05],[.86,-1.05],1.55,1.55,[0,-1]],[[0,-1.98],[0,-.98],1.5,1.5,[-1,0]],[[4.64,-1.98],[4.64,3.1],1.5,1.5,[1,0]],
- [[-2.42,7.75],[.15,7.75],1.64,4.6,[0,1]],[[2.42,7.75],[.15,7.75],1.985,4.6,[0,1]],[[0,-1.98],[2.32,-1.98],1.5,3.95,[0,-1]],[[4.64,-1.98],[2.32,-1.98],1.5,3.95,[0,-1]],[[4.64,3.1],[2.32,3.1],1.5,3.95,[0,1]]];
+ [[-2.42,7.75],[.15,7.75],1.64,4.6,[0,1]],[[2.42,7.75],[.15,7.75],1.985,4.6,[0,1]],[[0,-1.98],[2.32,-1.98],1.5,3.95,[0,-1]],[[4.64,-1.98],[2.32,-1.98],1.5,3.95,[0,-1]],[[4.64,3.1],[2.32,3.1],1.5,3.95,[0,1]],[[1.47,3.1],[2.32,3.1],3.05,3.95,[0,1]]];
 export function thatchGeo(S,{step=.17,seg=1.1,fr=3}={}){
   const pos=[],nor=[],uv=[],col=[],ix=[];const W=(x,y,z)=>new THREE.Vector3(x*S,z*S,-y*S);
   const quad=(a,b,c,d,n,u0,u1,v0,v1,t0,t1)=>{const i=pos.length/3;for(const p of[a,b,c,d])pos.push(p.x,p.y,p.z);for(let j=0;j<4;j++)nor.push(n.x,n.y,n.z);uv.push(u0,v0,u1,v0,u1,v1,u0,v1);col.push(t0,1,1,t0,1,1,t1,1,1,t1,1,1);ix.push(i,i+1,i+2,i,i+2,i+3)};
@@ -21,10 +21,10 @@ export function thatchGeo(S,{step=.17,seg=1.1,fr=3}={}){
     for(let s=lo,row=0;s>hi+.02;s-=step/L,row++){  // courses, eave to ridge
       const cut=m=>{const xs=[];for(let i=0,j=q.p.length-1;i<q.p.length;j=i++){const A=a[i],B=a[j];if((A>m)!==(B>m)){const p=q.p[i],o=q.p[j],f=(m-A)/(B-A);xs.push(p[along]+(o[along]-p[along])*f)}}return xs.sort((u,v)=>u-v)};
       const xs=cut(s-.004);for(let i=0;i+1<xs.length;i+=2){const l0=xs[i],l1=xs[i+1],W0=l1-l0;if(W0<.02)continue;
-        const len0=.44/L,xt=cut(Math.max(s-len0,hi+.004));const same=xt.length===xs.length,h0=same?xt[i]:l0,h1=same?xt[i+1]:l1;
+        const len0=Math.max(.44,step+.13)/L,xt=cut(Math.max(s-len0,hi+.004));const same=xt.length===xs.length,h0=same?xt[i]:l0,h1=same?xt[i+1]:l1;
         let t=0;while(t<1-1e-4){const w=Math.min(1-t,seg*(.6+R()*.8)/W0),j=(R()-.5)*.05,top=Math.max(s-len0,hi);
         const u=R(),f=R()<.5?-1:1,uw=f*w*W0*S/1.15,ut=f*w*(h1-h0)*S/1.15,tn=.92+R()*.26,lf=.035+R()*.045,X=(f,l,h)=>l+(h-l)*f,t1=Math.min(1,t+w);
-        const k0=pos.length/3;quad(at(top,X(t,h0,h1),.004),at(top,X(t1,h0,h1),.004),at(s+j,X(t1,l0,l1),lf),at(s+j*.5,X(t,l0,l1),lf),n,u,u+uw,.02,1,tn*.72,tn);
+        const k0=pos.length/3;quad(at(top,X(t,h0,h1),.004),at(top,X(t1,h0,h1),.004),at(s+j,X(t1,l0,l1),lf),at(s+j*.5,X(t,l0,l1),lf),n,u,u+uw,.02,1,tn*(step>.3?.88:.72),tn*(step>.3?.97:1));
         const u0=u+(l0-h0)*0,sh=f*(h0-l0+(h1-h0-W0)*t)*S/1.15;uv[k0*2]+=sh;uv[k0*2+2]=uv[k0*2]+ut;t+=w}}}}
   // hips
   for(const [a,b,na,nb] of [[[-2.42,-1.05,1.60],[.15,2.9,4.62],[-1,0],[0,-1]],[[1.46,.95,3.13],[.15,2.9,4.62],[1,0],[0,-1]]]){const A=W(...a),B=W(...b),Lh=A.distanceTo(B);for(const [nx,ny] of[na,nb])for(let l=0;l<2;l++)for(let t=0;t<1;){const w=Math.min(1-t,(.7+R()*.5)/Lh),u=R(),h=.26+R()*.08;

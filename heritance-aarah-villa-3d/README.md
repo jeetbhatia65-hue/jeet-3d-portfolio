@@ -7,10 +7,12 @@ Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
 **Open it**
 - Day: https://jeetbhatia65-hue.github.io/jeet-3d-portfolio/heritance-aarah-villa-3d/
 - Sunset with honeymoon set-up: https://jeetbhatia65-hue.github.io/jeet-3d-portfolio/heritance-aarah-villa-3d/?view=sunset,honeymoon
+- Drone film straight away: https://jeetbhatia65-hue.github.io/jeet-3d-portfolio/heritance-aarah-villa-3d/?view=drone
 
 **Controls**
 - **Tour with your butler**: he meets you on the jetty, walks you through the villa and explains everything by voice, from the mini bar to the steps into the sea. Four and a half minutes. Pause, go back, skip, or look around while he talks.
-- **Speed**: the 1x button plays the tour at 1x, 1.25x, 1.5x, 1.75x or 2x.
+- **Drone film**: eight flights from outside to inside: the sea from the top, the jetty, bedroom, balcony, bathroom, bathtub, toilet, and the whole view. Watch all (three minutes) or pick one from the drone icon. F starts it, Space pauses, the arrow keys change the flight, Esc leaves.
+- **Speed**: the 1x button plays the tour and the drone film at 1x, 1.25x, 1.5x, 1.75x or 2x.
 - **Let the butler go**: he says goodbye and leaves, and you look around on your own. Call him back any time. At the end of the tour he asks what you prefer.
 - **Explore yourself**: walk where you like. He stays near and explains each place once. Tap him to ask again.
 - Desktop: W A S D to walk, drag to look around, click or press E to use things, C to dive in the sea.
@@ -37,4 +39,4 @@ Made by Jeet, Jeet 3D Websites. WhatsApp +91 8447084908
 ## What the butler says
 Wine, spirits, coffee, tea, bed, daybed, glass floor, sun deck, snorkel set and steps into the sea follow the resort's own web pages, read in December 2026: [all-inclusive packages](https://www.heritancehotels.com/aarah/premium-all-inclusive-packages/) and [Ocean Villas](https://www.heritancehotels.com/aarah/accommodation/ocean-villas/). "One red, and one white" is an example. The voice is made by a computer; he is not a real person.
 
-The sunset light, the honeymoon set-up, the butler, the guests, the sea life, the golf carts, the music, the things inside the drawers and the J3D signs and films are own additions. They are not in the video.
+The lagoon from above, the island, the other jetties and the boats are our own design, not a map of the resort. The sunset light, the honeymoon set-up, the butler, the guests, the sea life, the golf carts, the music, the things inside the drawers and the J3D signs and films are own additions. They are not in the video.

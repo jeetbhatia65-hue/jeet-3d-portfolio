@@ -2,7 +2,7 @@ export const COMMON=/* glsl */`
 uniform float uEV,uOut,uIn,uLin,uTime,uUw;uniform vec3 uFogA,uFogC;uniform vec2 uRes;uniform vec3 uSun,uSunC,uAmb0,uAmb1,uSkyK;
 float hsh(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 vec3 ton(vec3 c){ // exposure, filmic tone curve, sRGB
-  vec2 q=gl_FragCoord.xy/uRes-.5;c=max(c*uEV*(1.-dot(q,q)*.30),0.);
+  vec2 q=uRes.x<0.?vec2(0.):gl_FragCoord.xy/uRes-.5;c=max(c*uEV*(1.-dot(q,q)*.30),0.);
   vec3 a=c*(2.51*c+.05)/(c*(2.30*c+.62)+.16);float l=max(dot(c,vec3(.2126,.7152,.0722)),1e-5),t=l*(2.51*l+.05)/(l*(2.30*l+.62)+.16);
   c=clamp(mix(a,c/l*t,.30),0.,1.);c=mix(c,c*c*(3.-2.*c),.16);
   c=mix(12.92*c,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));
@@ -149,12 +149,15 @@ export const SEA_V=/* glsl */`precision highp sampler2DArray;uniform sampler2DAr
 vec4 fr(sampler2DArray s,vec2 p,float T){float f=fract(uTime/T)*48.,i=floor(f);return mix(textureLod(s,vec3(p,i),0.),textureLod(s,vec3(p,mod(i+1.,48.)),0.),f-i);}
 void main(){vec4 w=modelMatrix*vec4(position,1.);float d=length(w.xz);w.y+=(fr(uA,w.xz/26.,8.).b-.5)*.30*(1.-smoothstep(28.,55.,d));vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
 export const SEA_F=`precision highp sampler2DArray;`+COMMON+/* glsl */`
-uniform sampler2DArray uA,uB;uniform sampler2D uNoise,uSand,uReef,uMask,uUW;uniform mat4 uMaskM,uPV;uniform float uUWK;uniform vec4 uGf,uRp[12],uRg[2];uniform vec3 uGfC;uniform float uGz;uniform vec2 uSl;uniform vec3 uSeaL,uSeaA,uScat,uFar,uGl,uNs;varying vec3 vW;
+uniform sampler2DArray uA,uB;uniform sampler2D uNoise,uSand,uReef,uMask,uUW;uniform mat4 uMaskM,uPV;uniform float uUWK,uAirK;uniform sampler2D uSeaMap,uMask2;uniform mat4 uMask2M;uniform vec4 uWake;uniform vec3 uDeep;uniform vec4 uGf,uRp[12],uRg[2];uniform vec3 uGfC;uniform float uGz;uniform vec2 uSl;uniform vec3 uSeaL,uSeaA,uScat,uFar,uGl,uNs;varying vec3 vW;
 vec3 frL(sampler2DArray s,vec2 p,float T,float o,float l){float f=fract(uTime/T+o)*48.,i=floor(f);return mix(textureLod(s,vec3(p,i),l).xyz,textureLod(s,vec3(p,mod(i+1.,48.)),l).xyz,f-i);}
 vec3 fr(sampler2DArray s,vec2 p,float T,float o){float f=fract(uTime/T+o)*48.,i=floor(f);return mix(texture(s,vec3(p,i)).xyz,texture(s,vec3(p,mod(i+1.,48.))).xyz,f-i);}
 float fb(vec2 p){return .5+(texture2D(uNoise,p).r-.5)*.70;}
-float shade(vec3 p){vec4 q=uMaskM*vec4(p,1.);vec2 u=q.xy*.5+.5;if(u.x<0.||u.x>1.||u.y<0.||u.y>1.)return 1.;return texture2D(uMask,u).r;}
+float shade(vec3 p){vec4 q=uMaskM*vec4(p,1.);vec2 u=q.xy*.5+.5;float m1=texture2D(uMask,u).r;if(u.x<0.||u.x>1.||u.y<0.||u.y>1.){if(uAirK<.5)return 1.;q=uMask2M*vec4(p,1.);u=q.xy*.5+.5;if(u.x<0.||u.x>1.||u.y<0.||u.y>1.)return 1.;return mix(1.,textureLod(uMask2,u,mix(2.3,1.,smoothstep(.1,.5,uSun.y))).r,mix(.72,1.,smoothstep(.1,.5,uSun.y)));}return m1;}
+vec3 seaMap(vec2 p){vec2 m=(p-vec2(-150.,110.))/1600.+.5;vec3 c=texture2D(uSeaMap,m).rgb;float k=smoothstep(.0,.012,min(min(m.x,1.-m.x),min(m.y,1.-m.y)));return mix(vec3(.985,0.,0.),c,k);}
+float cloud(vec2 p){float a=texture2D(uNoise,p*.00105+uTime*vec2(.00135,.0005)).r*.62+texture2D(uNoise,p*.0031+uTime*vec2(.0019,.0011)).g*.38;return 1.-.40*smoothstep(.50,.64,a)*smoothstep(110.,210.,length(p));}
 void main(){
+  float up=smoothstep(3.,16.,cameraPosition.y+2.33);      // how much the picture is taken from the air
   vec3 v=vW-cameraPosition;float D=length(v);v/=D;vec2 p=vW.xz;
   const mat2 R=mat2(.8,.6,-.6,.8);vec2 pr=R*p;
   float gust=.72+.55*smoothstep(.36,.66,fb(p*.0045+uTime*vec2(.0008,.0005)));      // wind patches
@@ -168,32 +171,39 @@ void main(){
   float fd=1./(1.+D*.010);
   vec3 n=normalize(vec3(-s.x,1.,-s.y));
   vec3 rv=refract(v,normalize(vec3(-s.x*.7,1.,-s.y*.7)),.752);
-  float far=smoothstep(60.,420.,length(p-vec2(0.,-20.)));
-  float depth=mix(1.15,2.7,smoothstep(.42,.62,fb(p*.0021+.13)))+far*10.;
+  float far=smoothstep(60.,420.,length(p-vec2(0.,-20.))),kW=uAirK*smoothstep(48.,104.,length(p*vec2(.82,1.15)));vec3 sm=uAirK>.5?seaMap(p):vec3(0.);      // close to the villa the sea stays as it was; further out the map of the lagoon takes over
+  float depth=mix(1.15,2.7,smoothstep(.42,.62,fb(p*.0021+.13)))+far*10.*(1.-kW);depth=mix(depth,sm.r*sm.r*64.,kW);far=mix(far,smoothstep(5.,36.,depth),kW);
   {vec2 mq=p-vec2(.09,-4.20);depth=mix(depth,1.30,exp(-dot(mq,mq)/8.));}      // the sand rises a little under the glass floor
   float path=depth/max(-rv.y,.22);vec2 q=p+rv.xz*path;
   float n1=fb(q*.012),n2=fb(q*.05+.3),n3=fb(q*.19);
-  float reef=smoothstep(.55,.66,n1*.55+n2*.45)*smoothstep(.30,.52,n3+.1);
-  vec3 sand=texture2D(uSand,q*.14).rgb*mix(.86,1.05,n3)*vec3(.93,.80,.77);
+  float reef=smoothstep(.55,.66,n1*.55+n2*.45)*smoothstep(.30,.52,n3+.1);if(kW>0.){float g=seaMap(q).g;reef=mix(reef,clamp(g*(.70+.9*(n3-.35)),0.,1.),kW);}
+  vec3 sand=texture2D(uSand,q*.14).rgb*mix(.86,1.05,n3)*vec3(.93,.80,.77);float uk=max(up,kW);sand=mix(sand,dot(sand,vec3(.36,.36,.28))*vec3(1.30,1.27,1.14),uk);      // from the air: white coral sand under clear water
   vec3 rf=texture2D(uReef,q*.10).rgb*mix(.45,1.1,n2);
   vec3 bed=mix(sand,rf,reef*.9);
-  float sh=shade(vec3(q.x,vW.y-depth,q.y)),shs=shade(vW);
+  float cl=mix(1.,cloud(p),up),sh=shade(vec3(q.x,vW.y-min(depth,6.),q.y))*cl,shs=shade(vW)*cl;
   float cs=1.;if(D<140.){float k1=frL(uB,q/5.7+.13,4.,0.,lm-2.5).z*4.,k2=frL(uB,(R*q)/4.1,4.4,.5,lm-2.).z*4.;cs=mix(1.,min(k1,k2)*1.25,exp(-D*.018)*exp(-(depth-1.15)*.35)*(1.-smoothstep(100.,140.,D)));}
-  float side=mix(.42,1.,smoothstep(3.,-7.,q.y));bed*=side;
+  float side=mix(mix(.42,1.,smoothstep(3.,-7.,q.y)),1.,up);bed*=side;
   float gl=exp(-dot(q-uGf.xy,q-uGf.xy)/uGf.z)*uGf.w;vec3 L=uSeaL*(sh*(.30+.78*cs))+uSeaA*(1.-.62*gz)+uGfC*gl*(.40+.85*cs)/side;
-  vec3 ab=vec3(.205,.080,.060);
+  vec3 ab=mix(vec3(.205,.080,.060),vec3(.33,.072,.052),uk);
   vec3 col=bed*L*exp(-ab*(path+depth)*.90);
   float sc=(1.-exp(-.115*path))*mix(.8,1.,side)*(1.-.70*gz);
   col+=uScat*sc*(.60+.32*shs)*(1.+.9*dot(s,normalize(uSun.xz)))+uScat*uGfC*sc*gl*.9;
   if(uUWK>.5){vec3 of=vec3(-s.x,0.,-s.y)*.13*min(path,2.4);vec4 a1=uPV*vec4(vW,1.),a2=uPV*vec4(vW+of,1.);vec4 f=texture2D(uUW,clamp(gl_FragCoord.xy/uRes+(a2.xy/a2.w-a1.xy/a1.w)*.5,.001,.999));f.rgb=max(mix(vec3(dot(f.rgb,vec3(.3,.6,.1))),f.rgb,1.+.55*gz),0.);col=col*(1.-f.a)+f.rgb;}      // fish, piles and bathers, bent by the waves
-  col=mix(col,uFar*(.5+.4*shs),far*.80);
+  col=mix(col,mix(uFar,uDeep,up)*(.5+.4*shs),far*mix(.80,.94,up));
   float nv=max(dot(-v,n),0.);float F=.02+.98*pow(1.-nv,4.45);F=F/(1.+1.1*smoothstep(8.,160.,D)*F);F*=1.-.94*gz;       // below the villa the water mirrors the dark floor, not the sky
 
   vec3 r=reflect(v,n);r.y=abs(r.y)+.015;r=normalize(r);vec3 sky=skyTex(r,3.2+2.5*smoothstep(10.,220.,D));
   col=mix(col,sky*uNs,F);
   vec3 h=normalize(uSun-v);float nh=max(dot(n,h),0.);col+=uGl*(pow(nh,900.)*14.+pow(nh,120.)*.5)*shs*(.02+.98*pow(1.-max(dot(h,-v),0.),5.)+.05)*fd*4.;
   if(fo>0.){float fn=texture2D(uNoise,p*1.9+uTime*vec2(.035,-.02)).r*.6+texture2D(uNoise,p*4.7-uTime*.05).g*.4;col=mix(col,(uSeaL*(.35+.35*shs)+uSeaA*.9),clamp(fo*5.,0.,1.)*smoothstep(.50,.66,fn)*.55);}
-  float hz=smoothstep(160.,1150.,D);col=mix(col,skyTex(normalize(vec3(v.x,.012,v.z)),3.)*.95*(uLin>.5?vec3(1.):min(uNs,vec3(1.))),hz*.42);
+  if(uAirK>.5){ // breakers on the reef, the wash on the beach, small white caps outside, the track of the speedboat
+    float w1=texture2D(uNoise,p*.045+uTime*vec2(.006,.009)).r,w2=texture2D(uNoise,p*.31-uTime*vec2(.02,.013)).g;float f=sm.b*smoothstep(.34,.62,w1*.7+w2*.3+.10*sin(uTime*.5+w1*9.))*1.5;
+    f=max(f,smoothstep(.34,.06,depth)*kW*smoothstep(.55,.95,sin(depth*34.+uTime*.75+n1*11.)*.5+.5)*(.35+.9*w2)*.9);f=max(f,up*smoothstep(8.,24.,depth)*smoothstep(.655,.72,w1*.52+w2*.48)*.55);
+    if(uWake.w>.5){vec2 d=p-uWake.xy,e=vec2(cos(uWake.z),sin(uWake.z));float u=-dot(d,e),w=abs(d.x*e.y-d.y*e.x);if(u>-4.&&u<330.){float k=max(u,0.);f=max(f,(smoothstep(1.3+.022*k,.2,w)*exp(-k/75.)*1.25+exp(-pow((w-.9-.17*k)/(.55+.016*k),2.))*exp(-k/60.)*.6)*(.45+.9*w2)*smoothstep(-4.,1.,u));}}
+    col=mix(col,(uSeaL*(.30+.45*shs)+uSeaA*.9),clamp(f,0.,.92));}
+  if(up>0.&&D>900.){const vec4 A[8]=vec4[8](vec4(1750.,-2300.,420.,240.),vec4(-2900.,-1700.,560.,300.),vec4(3900.,-700.,700.,380.),vec4(-700.,-5200.,900.,420.),vec4(-4600.,1900.,620.,420.),vec4(2300.,3100.,520.,300.),vec4(-1500.,4300.,760.,360.),vec4(5200.,-5600.,1200.,600.));
+    float m=texture2D(uNoise,p*.00071).r,m2=texture2D(uNoise,p*.0036).g;vec3 Lw=uSeaL*.9+uSeaA;for(int i=0;i<8;i++){vec2 o=(p-A[i].xy)/A[i].zw;if(dot(o,o)>2.2)continue;float k=length(o)+(m-.5)*.75+(m2-.5)*.16;float t=smoothstep(1.04,.90,k);vec3 w=mix(vec3(.050,.33,.37),vec3(.30,.56,.50),smoothstep(.95,.45,k+(m2-.5)*.7));w=mix(w,vec3(.16,.20,.15),smoothstep(.10,.02,abs(k-.90))*.75);w=mix(w,vec3(.72,.67,.56),smoothstep(.30,.26,k));w=mix(w,vec3(.045,.085,.028),smoothstep(.245,.215,k));col=mix(col,w*Lw,t*up);}}
+  float hz=smoothstep(160.,1150.,D),dn=up*smoothstep(.10,.55,-v.y);col=mix(col,mix(skyTex(normalize(vec3(v.x,.012,v.z)),3.)*.95,uAmb1*1.15,dn)*(uLin>.5?vec3(1.):min(uNs,vec3(1.))),min(hz*mix(.42,.13,up)+smoothstep(1100.,9000.,D)*.55*up,.92));
   gl_FragColor=vec4(fin(col*uOut),1.);}`;
 
 /* candle flames, bulbs and their soft halos : one draw call */
